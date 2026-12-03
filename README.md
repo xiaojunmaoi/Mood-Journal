@@ -2,7 +2,9 @@
 
 一本从一个表情、一句话、一张照片开始的数字手帐。记录日常感受，收藏生活与旅行片刻，回看情绪变化，再给自己一点休息时间。
 
-**在线体验**：[公开演示](https://moodjournal-pi.vercel.app/) · [A 版登录与同步预览](https://moodjournal-4c45v4r0i-xiaojunmaois-projects.vercel.app/) · [部署记录](https://github.com/xiaojunmaoi/Mood-Journal/deployments)
+**A 版登录与注册内测**：[打开登录页（需 Vercel 项目访问权限）](https://moodjournal-git-codex-journal-sync-xiaojunmaois-projects.vercel.app/#account) · [部署记录](https://github.com/xiaojunmaoi/Mood-Journal/deployments)
+
+**公开演示**：[免注册体验（记录保存在当前浏览器）](https://moodjournal-pi.vercel.app/)
 
 **安装与内测**：[安装包说明](docs/RELEASES.md) · [Android 安装与构建](docs/ANDROID.md) · [iOS 工程与签名](docs/IOS.md) · [登录与自动同步内测](docs/SYNC.md)
 
