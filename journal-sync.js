@@ -217,12 +217,12 @@
       const email = emailInput.value.trim();
       if (!email) return;
       perform(async () => {
-        await api.sendCode(email, !user);
+        await api.sendSignInEmail(email, !user);
         sentTo = email;
-        message('验证码已发送，请查看邮箱。');
+        message('登录邮件已发送，请查看邮箱。');
         render();
         codeInput.focus();
-      }, error => error.status === 429 ? '请求太频繁，请稍后再发送。' : '验证码发送失败，请确认邮箱及网络后重试。');
+      }, error => error.status === 429 ? '请求太频繁，请稍后再发送。' : '登录邮件发送失败，请确认邮箱及网络后重试。');
     });
 
     byId('sync-code-form').addEventListener('submit', event => {
@@ -256,7 +256,7 @@
         }
         resetVerification();
       }, error => error.code === 'cleanup_incomplete'
-        ? '清理尚未完成，请重新验证邮箱并重试。' : '操作未完成，请核对验证码和网络后重试。');
+        ? '清理尚未完成，请重新验证邮箱并重试。' : '操作未完成，请核对验证码或登录链接后重试。');
     });
 
     byId('sync-enable').addEventListener('click', () => perform(async () => {

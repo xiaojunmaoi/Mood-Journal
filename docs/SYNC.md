@@ -5,7 +5,7 @@ Web 与 Android 构建使用同一个 Supabase 项目。没有同步配置时，
 ## 配置内测环境
 
 1. 在 Supabase 内测项目应用 [数据库迁移](../supabase/migrations/202612030001_journal_sync.sql)。数据库按登录用户隔离日记，照片桶为私有。执行 [数据库回归](../supabase/tests/journal_sync.sql) 校验权限和同步协议。
-2. 将 Supabase 邮箱登录邮件模板改为发送 `{{ .Token }}` 验证码。外部测试邮箱需要配置自定义 SMTP。启用邮箱登录并保留验证码有效期和发送限流。
+2. 启用 Supabase 邮箱登录。使用默认邮件服务内测时，请使用 Supabase 项目团队的邮箱，在心晴登录框粘贴原始邮件链接。配置自定义 SMTP 后，可把登录和注册确认模板改为发送 `{{ .Token }}` 验证码，并可向外部测试邮箱发信。
 3. 使用 Supabase CLI 部署 `supabase functions deploy journal-account --no-verify-jwt --project-ref <project-ref>`。该函数通过 Auth 服务校验访问令牌并核对近期邮箱验证时间。函数使用平台注入的服务端密钥。
 4. 将 `.env.example` 复制为 `.env`，填入项目 URL 和 `sb_publishable_…` 公开密钥。Vercel 预览环境和 GitHub Actions 仓库变量也使用同一对值。管理密钥仅供服务端使用。
 

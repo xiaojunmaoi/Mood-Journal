@@ -11,6 +11,7 @@ const browserBin = process.env.BROWSER_BIN ||
 const root = path.resolve(__dirname, '../dist');
 const accounts = new Map();
 const photos = new Map();
+const linkHash = 'a'.repeat(64);
 let failAfterCommit = false;
 
 async function body(request) {
@@ -39,8 +40,10 @@ async function handler(request, response) {
   }
   if (name === '/auth/v1/otp' || name === '/auth/v1/logout') return json(response, {});
   if (name === '/auth/v1/verify') {
-    const { email, token } = JSON.parse(await body(request));
-    if (token !== '123456') return json(response, {}, 400);
+    const proof = JSON.parse(await body(request));
+    const email = proof.token === '123456' && proof.type === 'email' ? proof.email
+      : proof.token_hash === linkHash && proof.type === 'magiclink' ? 'owner@example.test' : null;
+    if (!email) return json(response, {}, 400);
     return json(response, {
       user: { email, id: getAccount(email).id }, access_token: email, refresh_token: email, expires_in: 3600
     });
@@ -161,19 +164,17 @@ async function page(browser, mobile = false) {
   return { send, evaluate, wait, click };
 }
 
-async function login(page, email, enable = true) {
+async function login(page, email, proof = '123456') {
   await page.click('#journal-sync-button');
   await page.wait("document.querySelector('#sync-dialog').open", 'account dialog');
   await page.evaluate(`document.querySelector('#sync-email').value = ${JSON.stringify(email)};
     document.querySelector('#sync-email-form').requestSubmit()`);
   await page.wait("!document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-code-form button').disabled", 'verification code');
-  await page.evaluate(`document.querySelector('#sync-code').value = '123456';
+  await page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(proof)};
     document.querySelector('#sync-code-form').requestSubmit()`);
   await page.wait("!document.querySelector('#sync-session').hidden && !document.querySelector('#sync-sign-out').disabled", 'sign-in');
-  if (enable) {
-    await page.click('#sync-enable');
-    await page.wait("document.querySelector('#sync-status').textContent === '已同步'", 'first sync');
-  }
+  await page.click('#sync-enable');
+  await page.wait("document.querySelector('#sync-status').textContent === '已同步'", 'first sync');
   await page.click('#sync-close');
 }
 
@@ -235,7 +236,9 @@ async function main() {
     const phone = await page(browser, true);
     const pc = await page(browser);
     await login(phone, 'owner@example.test');
-    await login(pc, 'owner@example.test');
+    const linkPath = '/auth/v1/verify?token=' + linkHash + '&type=magiclink';
+    assert(await pc.evaluate(`JournalSyncAPI.verify('owner@example.test', ${JSON.stringify('https://other.example.test' + linkPath)}).then(() => false, () => true)`));
+    await login(pc, 'owner@example.test', origin + linkPath);
     await write(phone, '手机照片日记', true);
     await until(() => getAccount('owner@example.test').entries.size === 1, 'photo upload');
     await sync(pc);

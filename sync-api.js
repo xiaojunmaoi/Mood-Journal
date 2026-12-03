@@ -87,13 +87,32 @@
     return refreshing;
   }
 
-  async function sendCode(email, createUser = true) {
+  async function sendSignInEmail(email, createUser = true) {
     await request('/auth/v1/otp', { json: { email, create_user: createUser } });
   }
 
-  async function verify(email, code, owner) {
-    const result = await request('/auth/v1/verify', { json: { email, token: code, type: 'email' } });
-    if (owner && result?.user?.id !== owner) throw new Error('请验证当前账号。');
+  function verificationPayload(email, value) {
+    if (/^[0-9]{6,10}$/.test(value)) return { email, token: value, type: 'email' };
+
+    let link;
+    try { link = new URL(value); } catch { throw new Error('请输入验证码，或粘贴邮件中的登录链接。'); }
+    const tokenHash = link.searchParams.get('token');
+    const type = link.searchParams.get('type');
+    if (link.origin !== config.url || link.username || link.password ||
+        link.pathname !== '/auth/v1/verify' ||
+        !/^[A-Za-z0-9_-]{20,256}$/.test(tokenHash || '') ||
+        !['signup', 'magiclink', 'email'].includes(type)) {
+      throw new Error('请粘贴心晴登录邮件中的原始链接。');
+    }
+    return { token_hash: tokenHash, type };
+  }
+
+  async function verify(email, value, owner) {
+    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value) });
+    if (result?.user?.email?.toLowerCase() !== email.toLowerCase() ||
+        (owner && result.user.id !== owner)) {
+      throw new Error('登录邮件与当前邮箱不匹配。');
+    }
     return saveSession(result);
   }
 
@@ -135,7 +154,7 @@
   }
 
   window.JournalSyncAPI = {
-    restore, sendCode, verify, rpc, upload, download, signOut,
+    restore, sendSignInEmail, verify, rpc, upload, download, signOut,
     closeCloud: action => authorized('/functions/v1/journal-account', { json: { action }, timeout: 90000 })
   };
 })();

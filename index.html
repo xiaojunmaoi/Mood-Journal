@@ -219,11 +219,12 @@
       <form id="sync-email-form" class="sync-form">
         <label for="sync-email">邮箱</label>
         <input id="sync-email" type="email" required autocomplete="email" maxlength="254">
-        <button type="submit" class="button outline" data-sync-action>发送验证码</button>
+        <button type="submit" class="button outline" data-sync-action>发送登录邮件</button>
       </form>
       <form id="sync-code-form" class="sync-form" hidden>
-        <label for="sync-code">邮箱验证码</label>
-        <input id="sync-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
+        <label for="sync-code">邮箱验证码或登录链接</label>
+        <input id="sync-code" autocomplete="one-time-code" maxlength="2048" required aria-describedby="sync-code-help">
+        <span id="sync-code-help" class="fine-print">如果收到的是链接，请复制按钮的链接地址并粘贴到这里。</span>
         <button type="submit" class="button primary" data-sync-action>验证邮箱</button>
       </form>
     </div>
