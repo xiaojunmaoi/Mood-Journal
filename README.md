@@ -2,11 +2,13 @@
 
 一本从一个表情、一句话、一张照片开始的数字手帐。记录日常感受，收藏生活与旅行片刻，回看情绪变化，再给自己一点休息时间。
 
-**在线体验**：[打开心晴](https://moodjournal-pi.vercel.app/) · **安装包**：[最新安装包](docs/RELEASES.md) · [Android 安装与构建](docs/ANDROID.md) · [iOS 工程与签名](docs/IOS.md)
+**在线体验**：[公开演示](https://moodjournal-pi.vercel.app/) · [A 版登录与同步预览](https://moodjournal-4c45v4r0i-xiaojunmaois-projects.vercel.app/) · [部署记录](https://github.com/xiaojunmaoi/Mood-Journal/deployments)
+
+**安装与内测**：[安装包说明](docs/RELEASES.md) · [Android 安装与构建](docs/ANDROID.md) · [iOS 工程与签名](docs/IOS.md) · [登录与自动同步内测](https://github.com/xiaojunmaoi/Mood-Journal/blob/codex/journal-sync/docs/SYNC.md)
 
 **产品文档**：[完整 PRD](docs/PRD.md) · [照片手帐](docs/PHOTO-JOURNAL.md) · [首页与时间筛选](docs/TIME-RANGE.md) · [解忧杂货店](docs/SHOP.md) · [视觉与交互验收](design-qa.md)
 
-无需注册，记录保存在当前浏览器或 App；支持手动备份和恢复，不会自动跨设备同步。情绪分析采用统计，关怀建议采用简单规则，未接入大模型。
+公开演示可免注册记录，并支持手动备份与恢复。A 版登录、邮箱账号和跨设备自动同步见同步内测分支。情绪分析采用统计，关怀建议采用简单规则，未接入大模型。
 
 ## 原型展示
 
