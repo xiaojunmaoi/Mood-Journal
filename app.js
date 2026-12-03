@@ -8,8 +8,10 @@
   const ENTRY_KEY = 'xinqing.entries.v1', CARE_KEY = 'xinqing.care.v1';
   let entries = [], careLogs = [], demo = false, demoEntries = [...window.AlbumUI.examples(), ...J.examples()], demoCare = [], editingId = null, deletingId = null;
   let selectedMood = 0, currentSuggestion = 'walk', page = 'today', toastTimeout;
-  let rawCorrupt = null, album, shop, readyPromise, storageReady = false, writeReturn = 'album';
+  let rawCorrupt = null, album, shop, sync, readyPromise, storageReady = false, writeReturn = 'album';
   const drafts = { personal: { mood: 0, tags: [], note: '' }, demo: { mood: 4, tags: ['工作'], note: '' } };
+  const quickDrafts = new Map();
+  let journalScope = null;
   const activityNames = { breathe: '1分钟呼吸练习', rain: '温柔雨声', noise: '白噪音', walk: '5分钟散步' };
   let activity = null, activityTimer = null;
   const care = window.CareUI.create({ openActivity });
@@ -96,16 +98,41 @@
     care.select(currentSuggestion);
   }
   async function refreshRecords() { if (storageReady) entries = await window.JournalStore.list(); renderData(); }
-  async function saveRecord(entry, draftKey) {
-    await readyPromise;
-    if (demo) { demoEntries = data().some(e => e.id === entry.id) ? data().map(e => e.id === entry.id ? entry : e) : [...data(), entry]; }
-    else { if (!storageReady) throw new Error('本机数据库暂不可用'); await window.JournalStore.save(entry, draftKey); entries = await window.JournalStore.list(); }
-    renderData();
+  async function changeJournalScope(owner) {
+    if (owner !== journalScope) {
+      if (!demo) drafts.personal = { mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, editingId };
+      quickDrafts.set(journalScope, drafts.personal);
+      drafts.personal = quickDrafts.get(owner) || { mood: 0, tags: [], note: '' };
+      journalScope = owner;
+      if (!demo) {
+        editingId = drafts.personal.editingId || null;
+        setForm(drafts.personal);
+      }
+    }
+    await refreshRecords();
   }
-  async function removeRecord(id) {
+  async function saveRecord(entry, draftKey, expectedVersion) {
+    await readyPromise;
+    let id = entry.id;
+    if (demo) { demoEntries = data().some(e => e.id === entry.id) ? data().map(e => e.id === entry.id ? entry : e) : [...data(), entry]; }
+    else {
+      if (!storageReady) throw new Error('本机数据库暂不可用');
+      id = await window.JournalStore.save(entry, draftKey, expectedVersion) || entry.id;
+      entries = await window.JournalStore.list();
+      sync.schedule(true);
+    }
+    renderData();
+    return id;
+  }
+  async function removeRecord(id, expectedVersion) {
     await readyPromise;
     if (demo) demoEntries = data().filter(e => e.id !== id);
-    else { if (!storageReady) throw new Error('本机数据库暂不可用'); await window.JournalStore.remove(id); entries = await window.JournalStore.list(); }
+    else {
+      if (!storageReady) throw new Error('本机数据库暂不可用');
+      await window.JournalStore.remove(id, expectedVersion);
+      entries = await window.JournalStore.list();
+      sync.schedule(true);
+    }
     // The caller navigates away before re-rendering a removed detail.
   }
   async function changePage(next) {
@@ -237,13 +264,23 @@
   ['#close-privacy', '#privacy-understood'].forEach(selector => $(selector).addEventListener('click', () => $('#privacy-dialog').close()));
   window.addEventListener('pagehide', cleanupActivity);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderData(); });
-  album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: refreshRecords, goto, toast, backFromNew: () => goto(writeReturn) });
+  album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: async () => { await refreshRecords(); sync.schedule(); }, goto, toast, backFromNew: () => goto(writeReturn) });
   shop = window.DrinksUI.create({ isDemo: () => demo, goto, toast, toggleDemo });
-  readyPromise = window.JournalStore.init().then(saved => { entries = saved; storageReady = true; renderData(); }).catch(error => { warning(`图文存储暂不可用：${error.message} 旧记录仍可查看，请勿清除浏览器数据。`); });
+  sync = window.JournalSync.create({ refresh: refreshRecords, changeScope: changeJournalScope, toast });
+  readyPromise = window.JournalStore.init().then(async saved => {
+    entries = saved;
+    storageReady = true;
+    await sync.start();
+    renderData();
+  }).catch(error => { warning(`图文存储暂不可用：${error.message} 旧记录仍可查看，请勿清除浏览器数据。`); });
   if (window.Capacitor?.getPlatform() === 'android') {
     window.Capacitor.registerPlugin('App').addListener('backButton', () => {
       const dialog = document.querySelector('dialog[open]');
-      if (dialog) { dialog.close(); return; }
+      if (dialog) {
+        if (dialog.id === 'sync-dialog') $('#sync-close').click();
+        else dialog.close();
+        return;
+      }
       if (trend.closeMenus()) return;
       if (page === 'drink-write' || page.startsWith('drink-edit/')) { $('#drink-editor-cancel').click(); return; }
       if (page.startsWith('drink/')) { goto('drinks'); return; }

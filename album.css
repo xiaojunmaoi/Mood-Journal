@@ -32,3 +32,34 @@ body[data-surface=album] .date-rail,body[data-surface=entry] .date-rail,body[dat
 @media(min-width:641px) and (max-width:960px){
   .album-card{display:block}.album-cover{margin-bottom:18px}.album-card.text-entry .album-card-copy{max-width:none}
 }
+.album-account-tools,
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+#album-sync-status:not(:empty) {
+  margin: 0 0 12px;
+}
+
+.sync-form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sync-form input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #d6c7ae);
+  border-radius: 6px;
+  color: inherit;
+  background: #fffcf5;
+}
+
+.sync-actions + .sync-actions {
+  margin-top: 12px;
+}

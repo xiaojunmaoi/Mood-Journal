@@ -4,6 +4,8 @@ import json
 import sys
 import zipfile
 
+sync_preview = "--sync-preview" in sys.argv[2:]
+
 with zipfile.ZipFile(sys.argv[1]) as apk:
     required = ["AndroidManifest.xml", "classes.dex", "assets/public/index.html",
                 "assets/public/app.js", "assets/public/trend.js", "assets/public/trend.css", "assets/public/assets/journal-entry.png", "assets/public/assets/icons/calendar-blank.svg", "assets/public/care.js", "assets/public/journal.js",
@@ -12,6 +14,10 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
                 "assets/public/assets/capacitor-core.js"]
     for name in ("drinks.js", "drinks.css", "drink-store.js", "photo-codec.js", "photo-tools.js", "photo-worker.js", "assets/drink-lime.webp", "assets/drink-orange.webp", "assets/drink-tea.webp", "assets/shop-osmanthus.webp"):
         required.append("assets/public/" + name)
+    if sync_preview:
+        required.extend("assets/public/" + name for name in (
+            "sync-config.js", "sync-api.js", "sync-store.js", "journal-sync.js"
+        ))
     for photo in ("lake", "cafe", "sunset"):
         required.append(f"assets/public/assets/journal-demo-{photo}.webp")
     for sound in ("rain", "ocean", "forest", "stream"):
@@ -36,8 +42,15 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
                     actual, expected = actual.replace(b'\r\n', b'\n'), expected.replace(b'\r\n', b'\n')
                 assert actual == expected, 'Bundled UI mismatch: ' + name
     info_path = Path(sys.argv[1]).with_name("package-info.txt")
+    if sync_preview:
+        sync_config = apk.read("assets/public/sync-config.js").decode("utf-8")
+        assert '"url":"https://' in sync_config and '"key":"sb_publishable_' in sync_config, "Missing hosted sync configuration"
+        dex_files = (name for name in apk.namelist() if name.startswith("classes") and name.endswith(".dex"))
+        assert any(b"JournalSessionPlugin" in apk.read(name) for name in dex_files), "Missing encrypted Android session storage"
     if info_path.exists():
         info = info_path.read_text(encoding="utf-8")
-        assert "name='com.xiaojunmaoi.xinqing.album.v132'" in info, "Unexpected package ID"
-        assert "versionName='1.3.2-preview'" in info, "Unexpected version"
-    print("APK verified: v1.3 drinks, photo pipeline, three native plugins, photos, four sounds, local start URL.")
+        package = "com.xiaojunmaoi.xinqing.sync.preview" if sync_preview else "com.xiaojunmaoi.xinqing.album.v132"
+        version = "1.4.0-sync-preview" if sync_preview else "1.3.2-preview"
+        assert f"name='{package}'" in info, "Unexpected package ID"
+        assert f"versionName='{version}'" in info, "Unexpected version"
+    print("APK verified: local UI, packaged resources and native plugins.")

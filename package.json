@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node serve.cjs",
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check app.js && node --check trend.js && node --check journal.js && node --check care.js && node --check nature-audio.js && node --check album.js && node --check journal-store.js && node --check drink-store.js && node --check drinks.js && node --check photo-codec.js && node --check photo-tools.js && node --check photo-worker.js",
+    "check": "node --check app.js && node --check trend.js && node --check journal.js && node --check care.js && node --check nature-audio.js && node --check album.js && node --check journal-store.js && node --check drink-store.js && node --check drinks.js && node --check photo-codec.js && node --check photo-tools.js && node --check photo-worker.js && node --check sync-config.cjs && node --check sync-api.js && node --check sync-store.js && node --check journal-sync.js",
     "build": "node build.cjs",
     "android:sync": "node build-android.cjs && cap sync android",
     "android:open": "cap open android",

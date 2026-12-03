@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const syncConfig = require('./sync-config.cjs');
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const port = Number(option('--port', 4173));
@@ -10,9 +11,13 @@ const allowed = new Set(['index.html', 'styles.css', 'trend.css', 'trend.js', 'c
 http.createServer((req, res) => {
   let relative;
   try { relative = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/+/, '') || 'index.html'; } catch { res.writeHead(400).end(); return; }
+  if (relative === 'sync-config.js') {
+    res.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' }).end(syncConfig);
+    return;
+  }
   const full = path.resolve(__dirname, relative);
   const assetRoot = path.join(__dirname, 'assets') + path.sep;
-  if (!allowed.has(relative) && !full.startsWith(assetRoot)) { res.writeHead(404).end('Not found'); return; }
+  if (!allowed.has(relative) && !['sync-api.js', 'sync-store.js', 'journal-sync.js'].includes(relative) && !full.startsWith(assetRoot)) { res.writeHead(404).end('Not found'); return; }
   fs.readFile(full, (error, body) => {
     if (error) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, { 'Content-Type': types[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(body);

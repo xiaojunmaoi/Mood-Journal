@@ -17,6 +17,17 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def syncKeystore = System.getenv('ANDROID_SYNC_KEYSTORE')
+    signingConfigs {
+        if (syncKeystore) {
+            syncPreview {
+                storeFile file(syncKeystore)
+                storePassword System.getenv('ANDROID_SYNC_STORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_SYNC_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_SYNC_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         albumPreview {
             initWith debug
@@ -29,12 +40,28 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        syncPreview {
+            initWith release
+            applicationIdSuffix ".sync.preview"
+            matchingFallbacks = ['release']
+            manifestPlaceholders = [appLabel: "心晴·同步内测"]
+            signingConfig = syncKeystore ? signingConfigs.syncPreview : signingConfigs.debug
+        }
     }
 }
 
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("syncPreview")) { variant ->
+        variant.outputs.each { output ->
+            output.versionCode.set(8)
+            output.versionName.set("1.4.0-sync-preview")
+        }
     }
 }
 

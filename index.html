@@ -14,7 +14,11 @@
   <link rel="stylesheet" href="drinks.css">
   <script src="assets/capacitor-core.js" defer></script>
   <script src="journal.js" defer></script>
+  <script src="sync-config.js" defer></script>
+  <script src="sync-api.js" defer></script>
+  <script src="sync-store.js" defer></script>
   <script src="journal-store.js" defer></script>
+  <script src="journal-sync.js" defer></script>
   <script src="photo-codec.js" defer></script>
   <script src="photo-tools.js" defer></script>
   <script src="album.js" defer></script>
@@ -68,7 +72,7 @@
               <div class="note-input"><textarea id="journal-note" maxlength="500" placeholder="刚刚发生了什么？简单写一句也可以。" rows="3"></textarea><span id="note-count">0 / 500</span></div>
               <p id="form-error" class="form-error" role="alert" hidden></p>
               <div class="form-actions"><button type="submit" id="save-entry" class="button primary">记下这一刻 <img src="assets/icons/arrow-right.svg" alt="" class="icon"></button><button type="button" id="cancel-edit" class="text-button" hidden>取消编辑</button></div>
-              <p class="privacy-note"><img src="assets/icons/lock-key.svg" alt="" class="icon small">记录仅保存在当前浏览器。</p>
+              <p class="privacy-note"><img src="assets/icons/lock-key.svg" alt="" class="icon small"><span id="sync-privacy-note">日记保存在本机。</span></p>
               <p id="save-success" class="save-success" role="status" hidden></p>
             </form>
             <section class="home-trend" aria-labelledby="home-trend-title" data-trend="home">
@@ -159,7 +163,8 @@
       <section id="page-album" class="page" aria-labelledby="album-title" hidden>
         <nav class="review-tabs" aria-label="回顾方式"><a href="#review">情绪趋势</a><a href="#album" aria-current="page">我的手帐</a></nav>
         <div class="album-heading"><div><p class="eyebrow" id="album-month"></p><h1 id="album-title">把日子，收进相册。</h1></div><a href="#write" class="button outline album-new"><img src="assets/icons/plus.svg" class="icon" alt="">记一笔</a></div>
-        <div class="album-tools"><div class="album-filters" aria-label="手帐筛选"><button type="button" data-album-filter="all" aria-pressed="true">全部记录</button><button type="button" data-album-filter="photos" aria-pressed="false">有照片</button></div><button type="button" id="album-backup" class="text-button">备份与恢复</button></div>
+        <div class="album-tools"><div class="album-filters" aria-label="手帐筛选"><button type="button" data-album-filter="all" aria-pressed="true">全部记录</button><button type="button" data-album-filter="photos" aria-pressed="false">有照片</button></div><div class="album-account-tools"><button type="button" id="journal-sync-button" class="text-button" hidden>账号与同步</button><button type="button" id="album-backup" class="text-button">备份与恢复</button></div></div>
+        <p id="album-sync-status" class="fine-print" aria-live="polite"></p>
         <div id="album-list" class="album-grid" aria-live="polite"></div>
         <p class="album-footnote">照片和文字，都安静地留在这里。</p>
       </section>
@@ -179,7 +184,7 @@
             <button type="button" id="editor-mood" class="editor-mood"><span>此刻心情 <small>· 可选</small></span><span id="editor-mood-value">先不填写</span><img src="assets/icons/caret-right.svg" class="icon small" alt=""></button>
             <details class="editor-tags"><summary>影响因素 · 可选</summary><div id="editor-tag-options" class="tag-options"></div></details>
             <p id="editor-error" class="form-error" role="alert" hidden></p>
-            <p class="editor-privacy">照片和文字仅保存在这台设备，请定期备份。</p>
+            <p class="editor-privacy">照片和文字先保存到本机。开启账号同步后会上传。</p>
           </div>
         </form>
       </section>
@@ -205,7 +210,39 @@
   </dialog>
   <dialog id="activity-dialog" aria-labelledby="activity-title"><button id="close-activity" class="icon-button dialog-close" aria-label="关闭练习"><img src="assets/icons/x.svg" alt=""></button><p class="eyebrow" id="activity-eyebrow">给自己一点时间</p><h2 id="activity-title">1分钟呼吸练习</h2><p id="activity-description" class="muted"></p><div id="activity-content"></div><div id="activity-controls" class="activity-controls"></div><div id="activity-feedback" hidden><h3>现在感觉怎么样？</h3><p class="muted small-text">任何感受都可以，没有标准答案。</p><div class="feedback-buttons"><button class="button outline" data-feedback="好一点了">好一点了</button><button class="button outline" data-feedback="差不多">差不多</button><button class="button outline" data-feedback="更难受了">更难受了</button></div><button id="skip-feedback" class="text-button">先不记录感受</button></div><p id="activity-note" class="fine-print">感到不适时，请停下来，恢复自然呼吸。</p></dialog>
   <dialog id="confirm-dialog" class="small-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">删除这条记录？</h2><p>这条记录删除后无法恢复，其他记录不受影响。</p><div class="dialog-actions"><button id="cancel-delete" class="button outline">保留记录</button><button id="confirm-delete" class="button primary">确认删除</button></div></dialog>
-  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片保存在当前浏览器的本机数据库，关怀反馈保存在本机，不上传到服务器。不同设备、浏览器或网址之间不会自动同步。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。关怀练习反馈暂不包含在图文备份中。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
+  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片先保存在本机。开启同步后，账号内已保存的日记和照片会上传到私有云端，供同一账号在其他设备访问。草稿、关怀记录和酒单保存在本机。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。你可以从「账号与同步」清空云端日记或注销账号。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
+  <dialog id="sync-dialog" class="small-dialog" aria-labelledby="sync-title">
+    <button type="button" id="sync-close" class="icon-button dialog-close" aria-label="关闭账号设置"><img src="assets/icons/x.svg" alt=""></button>
+    <h2 id="sync-title">账号与同步</h2>
+    <p id="sync-status" role="status"></p>
+    <div id="sync-auth">
+      <form id="sync-email-form" class="sync-form">
+        <label for="sync-email">邮箱</label>
+        <input id="sync-email" type="email" required autocomplete="email" maxlength="254">
+        <button type="submit" class="button outline" data-sync-action>发送验证码</button>
+      </form>
+      <form id="sync-code-form" class="sync-form" hidden>
+        <label for="sync-code">邮箱验证码</label>
+        <input id="sync-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required>
+        <button type="submit" class="button primary" data-sync-action>验证邮箱</button>
+      </form>
+    </div>
+    <div id="sync-session" hidden>
+      <p id="sync-account-email"></p>
+      <div class="sync-actions">
+        <button type="button" id="sync-enable" class="button primary" data-sync-action>打开账号日记并同步</button>
+        <button type="button" id="sync-now" class="button primary" data-sync-action hidden>立即同步</button>
+        <button type="button" id="sync-sign-out" class="button outline" data-sync-action>退出</button>
+      </div>
+      <div class="sync-actions">
+        <button type="button" id="sync-guest" class="text-button" data-sync-action hidden>上传本机日记</button>
+      </div>
+      <div class="sync-actions">
+        <button type="button" id="sync-clear" class="text-button" data-sync-action>清空云端日记</button>
+        <button type="button" id="sync-delete" class="text-button" data-sync-action>注销账号</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="album-mood-dialog" class="small-dialog" aria-labelledby="album-mood-title"><button type="button" class="icon-button dialog-close" data-close="album-mood-dialog" aria-label="关闭心情选择"><img src="assets/icons/x.svg" alt=""></button><h2 id="album-mood-title">此刻，感觉怎么样？</h2><div id="album-mood-options" class="album-mood-options"></div><button type="button" id="clear-album-mood" class="text-button">先不填写心情</button></dialog>
 
   <dialog id="drink-crop-dialog" class="drink-crop-dialog" aria-labelledby="drink-crop-title">

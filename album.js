@@ -45,6 +45,7 @@
       const all = J.sorted(api.data()).filter(entry => filter !== 'photos' || entry.photos?.length);
       const grid = $('#album-list'); grid.replaceChildren();
       $('#album-backup').hidden = api.isDemo();
+      $('#album-sync-status').hidden = api.isDemo();
       if (!all.length) {
         const empty = el('div', 'empty-state'); empty.append(icon('notebook'), el('h3', '', filter === 'photos' ? '还没有照片记录' : '有些日子，一张照片就能记住。'), el('p', '', '拍下生活，也留下一点当时的心情。'), button('记录第一个片刻', 'button outline', () => api.goto('write'))); grid.append(empty); return;
       }
@@ -191,8 +192,11 @@
       saving = true; $('#editor-save').disabled = true; $('#editor-save').textContent = '保存中';
       try {
         clearTimeout(draftTimer); await draftChain.catch(() => {});
-        await api.save(entry, draftKey()); demoDrafts.delete(draftKey()); dirty = false; editor = null;
-        api.toast(api.isDemo() ? '已保存到示例手帐' : '照片和文字，已经好好收下了。'); api.goto(`entry/${encodeURIComponent(entry.id)}`);
+        const id = await api.save(entry, draftKey(), editor.syncVersion);
+        demoDrafts.delete(draftKey()); dirty = false; editor = null;
+        api.toast(id !== entry.id ? '日记已在另一端更新，修改已保留为本机副本。'
+          : api.isDemo() ? '已保存到示例手帐' : '照片和文字，已经好好收下了。');
+        api.goto(`entry/${encodeURIComponent(id)}`);
       } catch (error) { showError(`未能保存：${error.message} 当前内容已保留，请重试。`); }
       finally { saving = false; $('#editor-save').disabled = false; $('#editor-save').textContent = '保存'; }
     }
@@ -235,10 +239,15 @@
     $('#viewer-image').addEventListener('touchend', e => { if (touchX !== null) { const delta = e.changedTouches[0].clientX - touchX; if (Math.abs(delta) > 60) stepViewer(delta < 0 ? 1 : -1); } touchX = null; }, { passive: true });
     $('#photo-viewer').addEventListener('close', () => { preview = []; $('#viewer-image').removeAttribute('src'); gcURLs(); });
     $('#detail-edit').addEventListener('click', () => api.goto(`edit/${encodeURIComponent(currentId)}`));
-    $('#detail-delete').addEventListener('click', () => { $('#album-delete-error').hidden = true; $('#album-delete-dialog').showModal(); });
+    let deletingVersion;
+    $('#detail-delete').addEventListener('click', () => {
+      deletingVersion = api.data().find(entry => entry.id === currentId)?.syncVersion;
+      $('#album-delete-error').hidden = true;
+      $('#album-delete-dialog').showModal();
+    });
     $('#album-delete-confirm').addEventListener('click', async () => {
       $('#album-delete-confirm').disabled = true;
-      try { await api.remove(currentId); $('#album-delete-dialog').close(); api.goto('album'); api.toast('这篇日记已删除，相册原图不受影响。'); } catch { $('#album-delete-error').textContent = '删除未完成，原记录已保留，请重试。'; $('#album-delete-error').hidden = false; }
+      try { await api.remove(currentId, deletingVersion); $('#album-delete-dialog').close(); api.goto('album'); api.toast('这篇日记已删除，相册原图不受影响。'); } catch (error) { $('#album-delete-error').textContent = error.message || '删除未完成，原记录已保留，请重试。'; $('#album-delete-error').hidden = false; }
       finally { $('#album-delete-confirm').disabled = false; }
     });
     $('#album-backup').addEventListener('click', () => { $('#backup-status').textContent = ''; $('#confirm-import').hidden = true; pendingImport = null; $('#backup-dialog').showModal(); });
