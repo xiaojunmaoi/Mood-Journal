@@ -65,14 +65,11 @@
     }
 
     function save(entry, draftKey, expectedVersion) {
-      return write(['accountEntries', 'accountDrafts', 'syncQueue', 'syncState'], async stores => {
+      return write(['accountEntries', 'accountDrafts', 'syncQueue'], async stores => {
         const previous = await result(stores.accountEntries.get([owner, entry.id]));
-        const settings = await result(stores.syncState.get(owner));
         let id = entry.id;
         if (expectedVersion !== undefined && expectedVersion !== (previous?.version ?? null)) {
           id = recover(stores.accountEntries, owner, entry, '冲突副本');
-        } else if (!settings?.enabled) {
-          stores.accountEntries.put({ owner, id, version: null, entry });
         } else {
           queueChange(stores.accountEntries, stores.syncQueue, id, entry, previous);
         }
@@ -95,13 +92,11 @@
     }
 
     async function importRecords(entries) {
-      return write(['accountEntries', 'syncQueue', 'syncState'], async stores => {
-        const settings = await result(stores.syncState.get(owner));
+      return write(['accountEntries', 'syncQueue'], async stores => {
         let added = 0;
         for (const entry of entries) {
           if (await result(stores.accountEntries.get([owner, entry.id]))) continue;
-          if (settings?.enabled) queueChange(stores.accountEntries, stores.syncQueue, entry.id, entry);
-          else stores.accountEntries.put({ owner, id: entry.id, version: null, entry });
+          queueChange(stores.accountEntries, stores.syncQueue, entry.id, entry);
           added++;
         }
         return { added, skipped: entries.length - added };
@@ -135,13 +130,10 @@
       });
     }
 
-    function configure(epoch, enabled = true) {
+    function configure(epoch) {
       return write(['accountEntries', 'syncQueue', 'syncState'], async stores => {
         const previous = await result(stores.syncState.get(owner));
-        if (previous?.epoch === epoch) {
-          if (enabled && !previous.enabled) stores.syncState.put({ ...previous, enabled }, owner);
-          return false;
-        }
+        if (previous?.epoch === epoch) return false;
         if (previous) {
           const rows = await result(stores.accountEntries.getAll(range(owner)));
           const operations = await result(stores.syncQueue.index('owner').getAll(owner));
@@ -153,7 +145,7 @@
           }
           for (const operation of operations) stores.syncQueue.delete(operation.sequence);
         }
-        stores.syncState.put({ epoch, enabled, cursor: 0 }, owner);
+        stores.syncState.put({ epoch, cursor: 0 }, owner);
         return Boolean(previous);
       });
     }

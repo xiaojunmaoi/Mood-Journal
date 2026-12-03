@@ -3,37 +3,68 @@
   const api = window.JournalSyncAPI;
   const Store = window.JournalStore;
   const byId = id => document.getElementById(id);
+  const withAccountLock = (owner, work) => navigator.locks
+    ? navigator.locks.request('xinqing-journal-' + owner, work)
+    : work();
 
-  function create({ refresh, changeScope, toast }) {
-    if (!api) return { start: async () => {}, schedule: () => {} };
-    const dialog = byId('sync-dialog');
+  function create({ refresh, changeScope, toast, goto }) {
+    if (!api) return { start: async () => {}, schedule: () => {}, open: () => {}, beforeLeave: () => true, needsSignIn: () => false };
+    const panel = byId('page-account');
+    const accountLink = byId('journal-sync-button');
     const emailInput = byId('sync-email');
+    const passwordInput = byId('sync-password');
     const codeInput = byId('sync-code');
+    const newPasswordInput = byId('sync-new-password');
     const status = byId('sync-status');
-    let user, account, enabled = false, running, timer, requested = false;
-    let busy = false, sentTo, action, requiresLogin = false, guestCount = 0;
+    const albumStatus = byId('album-sync-status');
+    const privacyNote = byId('sync-privacy-note');
+    let user, account, running, timer, requested = false;
+    let busy = false, sentTo, action, authMode = 'login', requiresLogin = false, guestCount = 0;
 
     function message(text) {
       status.textContent = text;
-      byId('album-sync-status').textContent = text;
-      if (enabled) byId('sync-privacy-note').textContent = text;
+    }
+
+    function syncMessage(text) {
+      if (albumStatus.textContent !== text) albumStatus.textContent = text;
+      privacyNote.textContent = account ? text : '日记保存在本机。';
     }
 
     function render() {
-      const verifying = !user || requiresLogin || Boolean(action);
+      const signedIn = Boolean(user && !requiresLogin);
+      const verifying = !signedIn || Boolean(action);
+      const signingUp = authMode === 'signup';
+      const recovering = authMode === 'recovery';
+      const passwordForm = !action && !recovering;
+      document.body.dataset.accountView = verifying ? 'auth' : 'session';
+      accountLink.textContent = signedIn ? '账号' : '登录';
+      byId('sync-title').textContent = action ? '确认账号操作' : signedIn ? '账号'
+        : { login: '登录', signup: '创建账号', recovery: '找回密码' }[authMode];
       byId('sync-auth').hidden = !verifying;
+      byId('sync-email-form').hidden = Boolean(sentTo);
+      byId('sync-password-row').hidden = !passwordForm;
+      byId('sync-password-help').hidden = !signingUp;
+      byId('sync-forgot').hidden = signingUp;
+      byId('sync-email-submit').textContent = action ? '发送验证邮件' : recovering ? '发送验证码'
+        : signingUp ? '创建账号' : '登录';
       byId('sync-code-form').hidden = !verifying || !sentTo;
+      byId('sync-new-password-row').hidden = !recovering;
+      byId('sync-code-submit').textContent = recovering ? '重置密码' : '验证邮箱';
+      byId('sync-create-account').hidden = Boolean(user || sentTo || action || authMode !== 'login');
+      byId('sync-back-login').hidden = Boolean(action || authMode === 'login');
+      byId('sync-resend').hidden = !sentTo;
       byId('sync-account-email').textContent = user?.email || '';
-      byId('sync-session').hidden = !user || verifying;
-      byId('sync-enable').hidden = enabled;
-      byId('sync-now').hidden = !enabled;
+      byId('sync-session').hidden = verifying;
       byId('sync-guest').hidden = !guestCount;
       byId('sync-guest').textContent = `上传本机 ${guestCount} 篇日记`;
-      byId('sync-privacy-note').textContent = enabled
-        ? status.textContent
-        : '日记保存在本机，可选择登录同步。';
+      byId('sync-return').hidden = verifying;
+      byId('sync-cancel').hidden = !action;
       emailInput.readOnly = Boolean(user);
-      dialog.querySelectorAll('button[data-sync-action]').forEach(button => { button.disabled = busy; });
+      passwordInput.required = passwordForm;
+      passwordInput.minLength = signingUp ? 8 : 0;
+      passwordInput.autocomplete = signingUp ? 'new-password' : 'current-password';
+      newPasswordInput.required = recovering;
+      panel.querySelectorAll('button[data-sync-action]').forEach(button => { button.disabled = busy; });
     }
 
     async function select(owner) {
@@ -42,27 +73,22 @@
     }
 
     async function start() {
+      message('');
       try {
         user = await api.restore();
-        if (user) {
-          const state = await Store.account(user.id).state();
-          if (state) {
-            enabled = state.enabled;
-            await select(user.id);
-          }
-        }
-        message(enabled ? '正在准备同步…' : '本机记录');
+        if (user) await select(user.id);
+        syncMessage(account ? '日记待同步' : '');
         schedule();
       } catch {
         message('登录会话暂未恢复，请重新登录。');
       }
-      byId('journal-sync-button').hidden = false;
+      accountLink.hidden = false;
       render();
     }
 
     function schedule(localChange) {
-      if (!account || !enabled || requiresLogin) return;
-      if (localChange === true) message('已保存到本机 · 待同步');
+      if (!account || requiresLogin) return;
+      if (localChange === true) syncMessage('已保存到本机 · 待同步');
       if (navigator.onLine === false) return;
       clearTimeout(timer);
       timer = setTimeout(() => sync(), 200);
@@ -101,29 +127,27 @@
 
     async function syncAccount(owner, local) {
       const remote = await api.rpc('journal_sync_status');
-      const state = await local.state();
-      if (!state?.enabled) return;
       if (remote.deleted) {
         await local.erase();
         await api.signOut();
         user = null;
-        enabled = false;
+        resetVerification();
         await select(null);
         message('账号已注销。');
+        syncMessage('');
+        goto('account');
         return;
       }
       if (remote.blocked) {
-        message('云端正在清理，等清理完成后再同步。');
+        syncMessage('云端正在清理，完成后自动同步。');
         return;
       }
-      if (state.epoch !== remote.epoch) {
-        await local.configure(remote.epoch, false);
-        enabled = false;
+      const state = await local.state();
+      const epoch = remote.epoch;
+      if (state?.epoch !== epoch && await local.configure(epoch)) {
         await refresh();
-        message('云端日记已清空。请确认后重新开启同步。');
-        return;
+        toast('云端日记已清空。未同步的日记保留在本机。');
       }
-      const epoch = state.epoch;
       for (let count = 0; count < 32; count++) {
         const operation = await local.next();
         if (!operation) break;
@@ -143,7 +167,7 @@
       }
       if (await local.pending()) { requested = true; return; }
 
-      let after = state.cursor;
+      let after = state?.epoch === epoch ? state.cursor : 0;
       for (let page = 0; page < 4; page++) {
         const batch = await api.rpc('journal_sync_pull', { p_epoch: epoch, p_after: after });
         if (batch.status === 'reset') { requested = true; return; }
@@ -157,22 +181,21 @@
         if (batch.changes.length < 24) break;
         if (page === 3) requested = true;
       }
-      message(requested || await local.pending() ? '日记待同步' : '已同步');
+      syncMessage(requested || await local.pending() ? '日记待同步' : '已同步');
     }
 
     function sync() {
-      if (!user || !account || !enabled || busy || requiresLogin) return Promise.resolve();
+      if (!user || !account || busy || requiresLogin) return Promise.resolve();
       if (running) { requested = true; return running; }
       const owner = user.id;
       const local = account;
-      message('正在同步…');
       requested = false;
-      const work = () => syncAccount(owner, local);
-      running = Promise.resolve().then(() => navigator.locks
-        ? navigator.locks.request('xinqing-journal-' + owner, work)
-        : work()).catch(error => {
-        if (error.reauthenticate) requiresLogin = true;
-        message(requiresLogin ? '请重新验证账号，待同步日记仍保存在本机。'
+      running = Promise.resolve().then(() => withAccountLock(owner, () => syncAccount(owner, local))).catch(error => {
+        if (error.reauthenticate) {
+          requiresLogin = true;
+          message('登录已失效，请重新登录。');
+        }
+        syncMessage(requiresLogin ? '请重新登录，待同步日记仍保存在本机。'
           : navigator.onLine === false ? '已保存到本机 · 待同步' : '同步失败，待同步日记仍保存在本机。');
       }).finally(() => {
         running = null;
@@ -186,7 +209,7 @@
       if (busy) return;
       busy = true;
       render();
-      try { await running; await work(); }
+      try { await running; return await work(); }
       catch (error) { message(onError(error)); }
       finally {
         busy = false;
@@ -198,101 +221,154 @@
     function resetVerification() {
       sentTo = null;
       action = null;
+      authMode = 'login';
       codeInput.value = '';
-      emailInput.value = user?.email || '';
+      passwordInput.value = '';
+      newPasswordInput.value = '';
     }
 
-    byId('journal-sync-button').addEventListener('click', async () => {
+    async function open() {
       if (user) emailInput.value = user.email;
       guestCount = (await Store.listGuest().catch(() => [])).length;
       render();
-      dialog.showModal();
-    });
-    byId('sync-close').addEventListener('click', () => { if (!busy) dialog.close(); });
-    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    dialog.addEventListener('close', () => { resetVerification(); render(); });
+    }
 
-    byId('sync-email-form').addEventListener('submit', event => {
+    function beforeLeave() {
+      if (busy) return false;
+      resetVerification();
+      message(requiresLogin ? '登录已失效，请重新登录。' : '');
+      render();
+      return true;
+    }
+
+    byId('sync-cancel').addEventListener('click', beforeLeave);
+
+    for (const [id, mode] of [['sync-create-account', 'signup'], ['sync-forgot', 'recovery'], ['sync-back-login', 'login']]) {
+      byId(id).addEventListener('click', () => {
+        resetVerification();
+        authMode = mode;
+        message('');
+        render();
+        emailInput.focus();
+      });
+    }
+
+    async function signedIn(profile) {
+      user = profile;
+      requiresLogin = false;
+      await select(user.id);
+      resetVerification();
+      message('已登录。');
+      syncMessage('日记待同步');
+      return true;
+    }
+
+    function sendError(error) {
+      if (error.status === 429) return '请求太频繁，请稍后再试。';
+      if (error.code === 'weak_password') return '请选择更长、更难猜的密码。';
+      if (error.code === 'email_confirmation_disabled') return '注册暂不可用，邮箱确认服务尚未启用。';
+      return '邮件操作未完成，请核对邮箱或稍后重试。';
+    }
+
+    function showVerification(email) {
+      sentTo = email;
+      codeInput.value = '';
+      const instruction = authMode === 'recovery' ? '如果邮箱已注册，请查收密码重置邮件。' : '请查收邮箱验证邮件。';
+      message(instruction);
+      render();
+      codeInput.focus();
+    }
+
+    byId('sync-email-form').addEventListener('submit', async event => {
       event.preventDefault();
       const email = emailInput.value.trim();
       if (!email) return;
-      perform(async () => {
-        await api.sendSignInEmail(email, !user);
-        sentTo = email;
-        message('登录邮件已发送，请查看邮箱。');
-        render();
-        codeInput.focus();
-      }, error => error.status === 429 ? '请求太频繁，请稍后再发送。' : '登录邮件发送失败，请确认邮箱及网络后重试。');
+      const password = passwordInput.value;
+      passwordInput.value = '';
+      const loggedIn = await perform(async () => {
+        if (action) await api.sendSignInEmail(email, false);
+        else if (authMode === 'signup') await api.signUp(email, password);
+        else if (authMode === 'recovery') await api.requestPasswordReset(email);
+        else return signedIn(await api.signIn(email, password, user?.id));
+        showVerification(email);
+      }, error => {
+        if (action || authMode !== 'login' || error.status === 429) return sendError(error);
+        if (error.code === 'email_not_confirmed') return '请先验证邮箱，再登录。';
+        if (error.status === 400 || error.status === 401) return '邮箱或密码有误，请重试。';
+        return '登录暂未完成，请检查网络后重试。';
+      });
+      if (loggedIn) goto('album');
     });
 
-    byId('sync-code-form').addEventListener('submit', event => {
+    byId('sync-resend').addEventListener('click', () => perform(async () => {
+      if (action) await api.sendSignInEmail(sentTo, false);
+      else if (authMode === 'signup') await api.resendSignUp(sentTo);
+      else await api.requestPasswordReset(sentTo);
+      showVerification(sentTo);
+    }, sendError));
+
+    byId('sync-code-form').addEventListener('submit', async event => {
       event.preventDefault();
       if (!sentTo) return;
-      perform(async () => {
-        user = await api.verify(sentTo, codeInput.value.trim(), user?.id);
-        requiresLogin = false;
+      const proof = codeInput.value.trim();
+      const newPassword = newPasswordInput.value;
+      const loggedIn = await perform(async () => {
         if (action) {
-          const result = await api.closeCloud(action);
-          if (action === 'delete') {
-            await Store.account(user.id).erase();
-            await api.signOut();
-            user = null;
-            enabled = false;
-            await select(null);
-            message('账号已注销。');
-          } else {
-            await Store.account(user.id).configure(result.epoch, false);
-            enabled = false;
-            await refresh();
-            message('云端日记已清空。');
-          }
+          user = await api.verify(sentTo, proof, user.id);
+          requiresLogin = false;
+          await withAccountLock(user.id, async () => {
+            const result = await api.closeCloud(action);
+            if (action === 'delete') {
+              await account.erase();
+              await api.signOut();
+              user = null;
+              emailInput.value = '';
+              await select(null);
+              message('账号已注销。');
+              syncMessage('');
+            } else {
+              await account.configure(result.epoch);
+              await refresh();
+              message('云端日记已清空。');
+            }
+          });
+        } else if (authMode === 'recovery') {
+          await api.resetPassword(sentTo, proof, newPassword, user?.id);
+          message('密码已重置，请用新密码登录。');
         } else {
-          const state = await Store.account(user.id).state();
-          if (state) {
-            enabled = state.enabled;
-            await select(user.id);
-          }
-          message(enabled ? '正在准备同步…' : '已登录，请确认开启同步。');
+          return signedIn(await api.verify(sentTo, proof, undefined, 'signup'));
         }
         resetVerification();
-      }, error => error.code === 'cleanup_incomplete'
-        ? '清理尚未完成，请重新验证邮箱并重试。' : '操作未完成，请核对验证码或登录链接后重试。');
+      }, error => {
+        if (error.code === 'cleanup_incomplete') return '清理尚未完成，请重新验证邮箱并重试。';
+        if (error.code === 'weak_password' || error.status === 429) return sendError(error);
+        return '操作未完成，请核对验证码，或重新发送验证邮件后再试。';
+      });
+      newPasswordInput.value = '';
+      if (loggedIn) goto('album');
     });
-
-    byId('sync-enable').addEventListener('click', () => perform(async () => {
-      const state = await api.rpc('journal_sync_status');
-      if (state.blocked) { message('云端正在清理，请完成清理后重试。'); return; }
-      await Store.account(user.id).configure(state.epoch);
-      enabled = true;
-      await select(user.id);
-      message('正在准备同步…');
-    }, () => '暂未开启同步，请检查网络后重试。'));
 
     byId('sync-guest').addEventListener('click', () => perform(async () => {
       const records = await Store.listGuest();
       const photos = records.reduce((total, entry) => total + entry.photos.length, 0);
       if (!window.confirm(`将本机 ${records.length} 篇日记、${photos} 张照片上传到当前账号？`)) return;
-      const state = await api.rpc('journal_sync_status');
-      if (state.blocked) { message('云端正在清理，请完成清理后重试。'); return; }
-      const local = Store.account(user.id);
-      await local.configure(state.epoch);
-      const result = await local.importRecords(records);
-      enabled = true;
-      await select(user.id);
-      if (result.added) toast(`已加入 ${result.added} 篇日记，等待同步。`);
-      message(result.added ? '日记待同步' : '这些日记已存在。');
+      const result = await account.importRecords(records);
+      await refresh();
+      if (result.added) syncMessage('已保存到本机 · 待同步');
+      message(result.added ? `已加入 ${result.added} 篇日记，等待同步。` : '这些日记已存在。');
     }, () => '本机日记暂未加入同步，请重试。'));
 
-    byId('sync-now').addEventListener('click', sync);
     byId('sync-sign-out').addEventListener('click', () => perform(async () => {
       if (await account?.pending() &&
           !window.confirm('还有待同步的日记，退出后下次登录此账号可继续。确定退出？')) return;
       await api.signOut();
       user = null;
-      enabled = false;
       requiresLogin = false;
+      resetVerification();
+      emailInput.value = '';
       await select(null);
       message('已退出账号');
+      syncMessage('');
     }, () => '退出失败，请重试。'));
 
     for (const [id, next, prompt] of [
@@ -301,6 +377,7 @@
     ]) {
       byId(id).addEventListener('click', () => {
         if (!window.confirm(prompt)) return;
+        resetVerification();
         action = next;
         emailInput.value = user.email;
         message('请验证邮箱后确认这一操作。');
@@ -309,6 +386,7 @@
     }
 
     window.addEventListener('online', () => schedule());
+    window.addEventListener('focus', () => schedule());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
     if (window.Capacitor?.getPlatform() === 'android') {
       window.Capacitor.registerPlugin('App').addListener('appStateChange', ({ isActive }) => {
@@ -316,7 +394,7 @@
       }).catch(() => {});
     }
     setInterval(() => { if (!document.hidden && !running) schedule(); }, 20000);
-    return { start, schedule };
+    return { start, schedule, open, beforeLeave, needsSignIn: () => !user };
   }
 
   window.JournalSync = { create };

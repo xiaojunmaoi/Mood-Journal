@@ -12,7 +12,11 @@ const root = path.resolve(__dirname, '../dist');
 const accounts = new Map();
 const photos = new Map();
 const linkHash = 'a'.repeat(64);
+const originalPassword = 'form-test-original';
+const newPassword = 'form-test-updated';
 let failAfterCommit = false;
+let statusUnavailable = false;
+let refreshCount = 0;
 
 async function body(request) {
   const chunks = [];
@@ -31,6 +35,10 @@ function getAccount(email) {
   return accounts.get(email);
 }
 
+function loginSession(email, accessToken = email) {
+  return { user: { email, id: getAccount(email).id }, access_token: accessToken, refresh_token: email, expires_in: 3600 };
+}
+
 async function handler(request, response) {
   const url = new URL(request.url, origin);
   const name = url.pathname;
@@ -38,15 +46,52 @@ async function handler(request, response) {
     return response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
       'window.JournalSyncConfig = ' + JSON.stringify({ url: origin, key: 'sb_publishable_browser_test' }));
   }
-  if (name === '/auth/v1/otp' || name === '/auth/v1/logout') return json(response, {});
+  if (name === '/auth/v1/signup') {
+    const { email, password } = JSON.parse(await body(request));
+    const account = getAccount(email);
+    account.password = password;
+    account.challenge = 'signup';
+    return json(response, { user: { email, id: account.id } });
+  }
+  if (name === '/auth/v1/otp' || name === '/auth/v1/recover' || name === '/auth/v1/resend') {
+    const { email } = JSON.parse(await body(request));
+    const account = accounts.get(email);
+    if (account) account.challenge = name.endsWith('recover') ? 'recovery' : name.endsWith('resend') ? 'signup' : 'otp';
+    return json(response, {});
+  }
+  if (name === '/auth/v1/logout') return json(response, {});
+  if (name === '/auth/v1/user' && request.method === 'PUT') {
+    const email = request.headers.authorization?.replace(/^Bearer recovery:/, '');
+    const account = accounts.get(email);
+    if (!account) return json(response, {}, 401);
+    const { password } = JSON.parse(await body(request));
+    account.password = password;
+    return json(response, { email, id: account.id });
+  }
   if (name === '/auth/v1/verify') {
     const proof = JSON.parse(await body(request));
-    const email = proof.token === '123456' && proof.type === 'email' ? proof.email
-      : proof.token_hash === linkHash && proof.type === 'magiclink' ? 'owner@example.test' : null;
-    if (!email) return json(response, {}, 400);
-    return json(response, {
-      user: { email, id: getAccount(email).id }, access_token: email, refresh_token: email, expires_in: 3600
-    });
+    const email = proof.token_hash === linkHash && proof.type === 'signup' ? 'other@example.test' : proof.email;
+    const account = accounts.get(email);
+    if (!account?.challenge || (proof.token !== '123456' && proof.token_hash !== linkHash)) return json(response, {}, 400);
+    const recovering = account.challenge === 'recovery';
+    if (recovering !== (proof.type === 'recovery')) return json(response, {}, 400);
+    if (account.challenge === 'signup') account.confirmed = true;
+    account.challenge = null;
+    return json(response, loginSession(email, recovering ? 'recovery:' + email : email));
+  }
+  if (name === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+    const { email, password } = JSON.parse(await body(request));
+    const account = accounts.get(email);
+    if (!account || password !== account.password) return json(response, { code: 'invalid_credentials' }, 400);
+    if (!account.confirmed) return json(response, { code: 'email_not_confirmed' }, 400);
+    return json(response, loginSession(email));
+  }
+  if (name === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+    const { refresh_token: email } = JSON.parse(await body(request));
+    const account = accounts.get(email);
+    if (!account) return json(response, {}, 401);
+    refreshCount++;
+    return json(response, loginSession(email));
   }
   if (name.startsWith('/storage/') || name.startsWith('/rest/') || name.startsWith('/functions/')) {
     const owner = accounts.get(request.headers.authorization?.slice(7));
@@ -77,7 +122,9 @@ async function handler(request, response) {
       if (input.action === 'delete') accounts.delete(request.headers.authorization.slice(7));
       return json(response, { status: 'ok', epoch: owner.epoch });
     }
-    if (name.endsWith('journal_sync_status')) return json(response, { epoch: owner.epoch });
+    if (name.endsWith('journal_sync_status')) {
+      return statusUnavailable ? json(response, {}, 503) : json(response, { epoch: owner.epoch });
+    }
     if (input.p_epoch !== owner.epoch) return json(response, { status: 'reset' });
     if (name.endsWith('journal_sync_pull')) {
       const changes = [...owner.entries.values()].filter(row => row.cursor > input.p_after);
@@ -160,22 +207,40 @@ async function page(browser, mobile = false) {
   await send('Page.navigate', { url: origin + '/#album' });
   const wait = (condition, label) => until(() => evaluate(condition), label);
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  await wait("document.querySelector('#journal-sync-button')?.hidden === false", 'account entry');
+  await wait("!document.querySelector('#page-account').hidden && !document.querySelector('#sync-auth').hidden", 'login page');
+  assert(await evaluate("getComputedStyle(document.querySelector('.site-header')).display === 'none' && document.querySelector('#sync-return').hidden"));
   return { send, evaluate, wait, click };
 }
 
-async function login(page, email, proof = '123456') {
-  await page.click('#journal-sync-button');
-  await page.wait("document.querySelector('#sync-dialog').open", 'account dialog');
-  await page.evaluate(`document.querySelector('#sync-email').value = ${JSON.stringify(email)};
+function submitEmail(page, email, password = '') {
+  return page.evaluate(`document.querySelector('#sync-email').value = ${JSON.stringify(email)};
+    document.querySelector('#sync-password').value = ${JSON.stringify(password)};
     document.querySelector('#sync-email-form').requestSubmit()`);
+}
+
+async function register(page, email, proof = '123456') {
+  await page.click('#sync-create-account');
+  await submitEmail(page, email, originalPassword);
   await page.wait("!document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-code-form button').disabled", 'verification code');
+  assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
   await page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(proof)};
     document.querySelector('#sync-code-form').requestSubmit()`);
-  await page.wait("!document.querySelector('#sync-session').hidden && !document.querySelector('#sync-sign-out').disabled", 'sign-in');
-  await page.click('#sync-enable');
-  await page.wait("document.querySelector('#sync-status').textContent === '已同步'", 'first sync');
-  await page.click('#sync-close');
+  await page.wait("!document.querySelector('#page-album').hidden", 'verified account opens journal');
+}
+
+async function recover(page, email) {
+  await page.click('#sync-forgot');
+  await submitEmail(page, email);
+  await page.wait("!document.querySelector('#sync-new-password-row').hidden && !document.querySelector('#sync-code-form').hidden", 'password recovery form');
+  const submitReset = code => page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(code)};
+    document.querySelector('#sync-new-password').value = ${JSON.stringify(newPassword)};
+    document.querySelector('#sync-code-form').requestSubmit()`);
+  await submitReset('000000');
+  await page.wait("document.querySelector('#sync-status').textContent.includes('核对验证码')", 'invalid recovery code rejected');
+  assert.equal(getAccount(email).password, originalPassword);
+  await submitReset('123456');
+  await page.wait("document.querySelector('#sync-status').textContent.includes('密码已重置')", 'password changed');
+  assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
 }
 
 function waitRecord(page, note) {
@@ -188,10 +253,11 @@ async function write(page, note, withPhoto = false) {
   await page.evaluate(`document.querySelector('#editor-body').value = ${JSON.stringify(note)};
     document.querySelector('#editor-body').dispatchEvent(new Event('input'))`);
   if (withPhoto) {
-    await page.evaluate(`(async () => {
-      const body = await fetch('/assets/journal-demo-cafe.webp').then(response => response.blob());
+    const fixture = fs.readFileSync(path.join(root, 'assets/journal-demo-cafe.webp'), 'base64');
+    await page.evaluate(`(() => {
+      const bytes = Uint8Array.from(atob('${fixture}'), character => character.charCodeAt(0));
       const transfer = new DataTransfer();
-      transfer.items.add(new File([body], 'cafe.webp', { type: body.type }));
+      transfer.items.add(new File([bytes], 'cafe.webp', { type: 'image/webp' }));
       const input = document.querySelector('#photo-input');
       input.files = transfer.files;
       input.dispatchEvent(new Event('change'));
@@ -202,13 +268,8 @@ async function write(page, note, withPhoto = false) {
   await waitRecord(page, note);
 }
 
-async function sync(page) {
-  await page.evaluate("location.hash = 'album'");
-  await page.wait("!document.querySelector('#page-album').hidden", 'album');
-  await page.click('#journal-sync-button');
-  await page.wait("document.querySelector('#sync-dialog').open", 'sync controls');
-  await page.click('#sync-now');
-  await page.click('#sync-close');
+function foreground(page) {
+  return page.evaluate("window.dispatchEvent(new Event('focus'))");
 }
 
 const server = http.createServer((request, response) => {
@@ -234,14 +295,25 @@ async function main() {
     await until(() => fs.existsSync(portFile), 'browser launch');
     browser = await connect(fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
     const phone = await page(browser, true);
-    const pc = await page(browser);
-    await login(phone, 'owner@example.test');
-    const linkPath = '/auth/v1/verify?token=' + linkHash + '&type=magiclink';
-    assert(await pc.evaluate(`JournalSyncAPI.verify('owner@example.test', ${JSON.stringify('https://other.example.test' + linkPath)}).then(() => false, () => true)`));
-    await login(pc, 'owner@example.test', origin + linkPath);
+    const network = offline => ({ offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    statusUnavailable = true;
+    await register(phone, 'owner@example.test');
+    await phone.wait("document.querySelector('#album-sync-status').textContent.startsWith('同步失败')", 'automatic sync after sign-in');
+    await phone.send('Network.emulateNetworkConditions', network(true));
     await write(phone, '手机照片日记', true);
-    await until(() => getAccount('owner@example.test').entries.size === 1, 'photo upload');
-    await sync(pc);
+    assert.equal(getAccount('owner@example.test').entries.size, 0);
+    statusUnavailable = false;
+    await phone.send('Network.emulateNetworkConditions', network(false));
+    await until(() => getAccount('owner@example.test').entries.size === 1, 'photo upload after reconnect');
+
+    const pc = await page(browser);
+    const linkPath = '/auth/v1/verify?token=' + linkHash + '&type=signup';
+    assert(await pc.evaluate(`JournalSyncAPI.verify('owner@example.test', ${JSON.stringify('https://other.example.test' + linkPath)}).then(() => false, () => true)`));
+    await recover(pc, 'owner@example.test');
+    await submitEmail(pc, 'owner@example.test', originalPassword);
+    await pc.wait("document.querySelector('#sync-status').textContent.includes('密码有误')", 'old password rejected');
+    await submitEmail(pc, 'owner@example.test', newPassword);
+    await pc.wait("!document.querySelector('#page-album').hidden", 'new password opens journal');
     await waitRecord(pc, '手机照片日记');
     assert(await pc.evaluate("JournalStore.list().then(rows => rows[0].photos[0].blob.size > 0)"));
 
@@ -253,7 +325,7 @@ async function main() {
       document.querySelector('#editor-body').dispatchEvent(new Event('input'))`);
     await pc.click('#editor-save');
     await until(() => getAccount('owner@example.test').entries.get(id).entry.note === '在电脑编辑', 'PC saved to cloud');
-    await sync(phone);
+    await foreground(phone);
     await waitRecord(phone, '在电脑编辑');
 
     await go(pc, 'entry/' + id);
@@ -261,10 +333,9 @@ async function main() {
     await pc.click('#detail-delete');
     await pc.click('#album-delete-confirm');
     await until(() => getAccount('owner@example.test').entries.get(id).entry === null, 'PC delete');
-    await sync(phone);
+    await foreground(phone);
     await phone.wait('JournalStore.list().then(rows => rows.length === 0)', 'phone sees deletion');
 
-    const network = offline => ({ offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await phone.send('Network.emulateNetworkConditions', network(true));
     await write(phone, '断网仍可保存');
     const owner = getAccount('owner@example.test');
@@ -272,9 +343,9 @@ async function main() {
     failAfterCommit = true;
     await phone.send('Network.emulateNetworkConditions', network(false));
     await until(() => !failAfterCommit, 'commit followed by simulated connection failure');
-    await sync(phone);
+    await foreground(phone);
     await phone.wait("document.querySelector('#album-sync-status').textContent === '已同步'", 'idempotent retry');
-    await sync(pc);
+    await foreground(pc);
     await waitRecord(pc, '断网仍可保存');
     assert.equal([...owner.entries.values()].filter(row => row.entry?.note === '断网仍可保存').length, 1);
 
@@ -301,26 +372,38 @@ async function main() {
     await go(pc, 'album');
     await pc.wait("!document.querySelector('#page-album').hidden", 'PC album before reset');
     await pc.click('#journal-sync-button');
-    await pc.wait("document.querySelector('#sync-dialog').open", 'cloud reset dialog');
+    await pc.wait("!document.querySelector('#page-account').hidden", 'account settings');
     await pc.evaluate("window.confirm = () => true; document.querySelector('#sync-clear').click()");
     await pc.evaluate("document.querySelector('#sync-email-form').requestSubmit()");
     await pc.wait("!document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-code-form button').disabled", 'reset verification');
     await pc.evaluate("document.querySelector('#sync-code').value = '123456'; document.querySelector('#sync-code-form').requestSubmit()");
-    await pc.wait("document.querySelector('#album-sync-status').textContent === '云端日记已清空。'", 'account reset');
-    await pc.click('#sync-close');
+    await pc.wait("document.querySelector('#sync-status').textContent === '云端日记已清空。'", 'account reset');
+    await pc.click('#sync-return');
+    await pc.wait("!document.querySelector('#page-album').hidden", 'back to journal after cloud reset');
     await phone.send('Network.emulateNetworkConditions', network(false));
-    await phone.wait("document.querySelector('#album-sync-status').textContent.includes('重新开启同步')", 'old device observes reset');
-    await waitRecord(phone, '清空之前的离线日记');
+    await phone.wait("JournalStore.list().then(rows => rows.some(row => row.note === '清空之前的离线日记' && row.title.includes('待恢复') && row.syncVersion === null))", 'old device recovers unsynced draft locally');
     assert.equal(owner.entries.size, 0);
+    await write(phone, '清空后的新日记');
+    await until(() => [...owner.entries.values()].some(row => row.entry?.note === '清空后的新日记'), 'auto sync resumes after reset');
+    assert.equal(owner.entries.size, 1);
+    await pc.evaluate(`(() => {
+      const key = 'xinqing.sync.session.v1';
+      const session = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.setItem(key, JSON.stringify({ ...session, expires_at: 0 }));
+    })()`);
+    await pc.send('Page.reload');
+    await pc.wait("document.querySelector('#journal-sync-button')?.hidden === false", 'restored session');
+    await waitRecord(pc, '清空后的新日记');
+    assert.equal(refreshCount, 1, 'expired access token refreshed automatically');
 
     await pc.click('#journal-sync-button');
-    await pc.wait("document.querySelector('#sync-dialog').open", 'logout dialog');
+    await pc.wait("!document.querySelector('#page-account').hidden", 'logout page');
     await pc.click('#sync-sign-out');
     await pc.wait("!document.querySelector('#sync-auth').hidden", 'logout');
-    await pc.click('#sync-close');
-    await login(pc, 'other@example.test');
+    await register(pc, 'other@example.test', origin + linkPath);
+    await pc.wait("document.querySelector('#album-sync-status').textContent === '已同步'", 'other account sync');
     assert.equal(await pc.evaluate('JournalStore.list().then(rows => rows.length)'), 0);
-    console.log('Passed: photo upload, PC edit and delete, offline retry, conflict recovery, cloud reset and account isolation.');
+    console.log('Passed: standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery, cloud reset and account isolation.');
   } finally {
     browser?.close();
     executable.kill();

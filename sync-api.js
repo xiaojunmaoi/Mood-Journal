@@ -91,29 +91,72 @@
     await request('/auth/v1/otp', { json: { email, create_user: createUser } });
   }
 
-  function verificationPayload(email, value) {
-    if (/^[0-9]{6,10}$/.test(value)) return { email, token: value, type: 'email' };
+  async function signUp(email, password) {
+    const result = await request('/auth/v1/signup', { json: { email, password } });
+    if (result?.access_token) {
+      const error = new Error('邮箱确认尚未启用。');
+      error.code = 'email_confirmation_disabled';
+      throw error;
+    }
+  }
+
+  async function signIn(email, password, owner) {
+    const result = await request('/auth/v1/token?grant_type=password', { json: { email, password } });
+    checkIdentity(result, email, owner);
+    return saveSession(result);
+  }
+
+  async function resendSignUp(email) {
+    await request('/auth/v1/resend', { json: { email, type: 'signup' } });
+  }
+
+  async function requestPasswordReset(email) {
+    await request('/auth/v1/recover', { json: { email } });
+  }
+
+  function verificationPayload(email, value, kind) {
+    if (/^[0-9]{6,10}$/.test(value)) {
+      return { email, token: value, type: kind === 'recovery' ? 'recovery' : 'email' };
+    }
 
     let link;
     try { link = new URL(value); } catch { throw new Error('请输入验证码，或粘贴邮件中的登录链接。'); }
     const tokenHash = link.searchParams.get('token');
     const type = link.searchParams.get('type');
+    const allowed = kind === 'recovery' ? ['recovery']
+      : kind === 'signup' ? ['signup', 'email'] : ['magiclink', 'email'];
     if (link.origin !== config.url || link.username || link.password ||
         link.pathname !== '/auth/v1/verify' ||
         !/^[A-Za-z0-9_-]{20,256}$/.test(tokenHash || '') ||
-        !['signup', 'magiclink', 'email'].includes(type)) {
+        !allowed.includes(type)) {
       throw new Error('请粘贴心晴登录邮件中的原始链接。');
     }
     return { token_hash: tokenHash, type };
   }
 
-  async function verify(email, value, owner) {
-    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value) });
+  function checkIdentity(result, email, owner) {
     if (result?.user?.email?.toLowerCase() !== email.toLowerCase() ||
         (owner && result.user.id !== owner)) {
       throw new Error('登录邮件与当前邮箱不匹配。');
     }
+  }
+
+  async function verify(email, value, owner, kind = 'email') {
+    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value, kind) });
+    checkIdentity(result, email, owner);
     return saveSession(result);
+  }
+
+  async function resetPassword(email, value, password, owner) {
+    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value, 'recovery') });
+    checkIdentity(result, email, owner);
+    const token = result.access_token;
+    if (!token) throw new Error('密码重置验证未完成。');
+    try {
+      await request('/auth/v1/user', { method: 'PUT', token, json: { password } });
+    } finally {
+      request('/auth/v1/logout?scope=local', { token, timeout: 5000 }).catch(() => {});
+    }
   }
 
   async function authorized(path, options) {
@@ -154,7 +197,8 @@
   }
 
   window.JournalSyncAPI = {
-    restore, sendSignInEmail, verify, rpc, upload, download, signOut,
+    restore, signUp, resendSignUp, signIn, requestPasswordReset, resetPassword,
+    sendSignInEmail, verify, rpc, upload, download, signOut,
     closeCloud: action => authorized('/functions/v1/journal-account', { json: { action }, timeout: 90000 })
   };
 })();

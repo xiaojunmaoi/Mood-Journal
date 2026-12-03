@@ -136,8 +136,14 @@
     // The caller navigates away before re-rendering a removed detail.
   }
   async function changePage(next) {
+    await readyPromise;
     trend.closeMenus();
-    next = /^(today|review|care|album|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
+    next = /^(today|review|care|album|account|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
+    if (sync.needsSignIn() && next !== 'account') {
+      history.replaceState(null, '', '#account');
+      next = 'account';
+    }
+    if (page === 'account' && next !== page && !sync.beforeLeave()) { history.replaceState(null, '', '#account'); return; }
     if (album && !await album.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     if (shop && !await shop.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     $('#save-success').hidden = true;
@@ -148,8 +154,14 @@
     document.body.dataset.surface = surface;
     $$('.page').forEach(section => { section.hidden = section.id !== `page-${surface}`; });
     $$('.main-nav a').forEach(link => { const active = link.dataset.page === nav; link.classList.toggle('active', active); if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
-    document.title = `${{ today: '今日心情', review: '情绪回顾', care: '解忧杂货店', drinks: '骏马特调', 'drink-detail': '酒单详情', 'drink-editor': '收录一杯', album: '我的手帐', editor: '写日记', entry: '日记' }[surface]} · 心晴`;
-    if (album) { try { await readyPromise; await album.route(next); await shop?.route(next); } catch (error) { toast(`页面暂未准备好：${error.message}`); } }
+    if (surface === 'account') $('#journal-sync-button').setAttribute('aria-current', 'page');
+    else $('#journal-sync-button').removeAttribute('aria-current');
+    document.title = `${{ today: '今日心情', review: '情绪回顾', care: '解忧杂货店', drinks: '骏马特调', 'drink-detail': '酒单详情', 'drink-editor': '收录一杯', album: '我的手帐', account: '账号', editor: '写日记', entry: '日记' }[surface]} · 心晴`;
+    if (album) { try { await album.route(next); await shop?.route(next); } catch (error) { toast(`页面暂未准备好：${error.message}`); } }
+    if (surface === 'account' && page === 'account') {
+      await sync.open();
+      if (page === 'account') $('#sync-title').focus({ preventScroll: true });
+    }
     renderData();
   }
   function goto(next) { if (next === 'write') writeReturn = page === 'today' ? 'today' : 'album'; if (location.hash === `#${next}`) changePage(next); else location.hash = next; window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -266,7 +278,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderData(); });
   album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: async () => { await refreshRecords(); sync.schedule(); }, goto, toast, backFromNew: () => goto(writeReturn) });
   shop = window.DrinksUI.create({ isDemo: () => demo, goto, toast, toggleDemo });
-  sync = window.JournalSync.create({ refresh: refreshRecords, changeScope: changeJournalScope, toast });
+  sync = window.JournalSync.create({ refresh: refreshRecords, changeScope: changeJournalScope, toast, goto });
   readyPromise = window.JournalStore.init().then(async saved => {
     entries = saved;
     storageReady = true;
@@ -277,8 +289,7 @@
     window.Capacitor.registerPlugin('App').addListener('backButton', () => {
       const dialog = document.querySelector('dialog[open]');
       if (dialog) {
-        if (dialog.id === 'sync-dialog') $('#sync-close').click();
-        else dialog.close();
+        dialog.close();
         return;
       }
       if (trend.closeMenus()) return;

@@ -32,7 +32,122 @@ body[data-surface=album] .date-rail,body[data-surface=entry] .date-rail,body[dat
 @media(min-width:641px) and (max-width:960px){
   .album-card{display:block}.album-cover{margin-bottom:18px}.album-card.text-entry .album-card-copy{max-width:none}
 }
-.album-account-tools,
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.account-link {
+  color: var(--accent-dark);
+  min-width: 44px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+.account-link[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+body[data-surface=account] .date-rail {
+  display: none;
+}
+
+body[data-surface=account] .app-layout {
+  display: block;
+}
+
+body[data-surface=loading] .site-header,
+body[data-surface=loading] .app-layout,
+body[data-surface=account][data-account-view=auth] .site-header,
+body[data-surface=account][data-account-view=auth] .site-footer,
+body[data-surface=account][data-account-view=auth] .demo-banner {
+  display: none;
+}
+
+body[data-surface=account][data-account-view=auth] {
+  background: #f7ecdc url('assets/paper.png') center / 820px;
+  background-blend-mode: multiply;
+}
+
+body[data-surface=account][data-account-view=auth] main {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px;
+}
+
+#page-account {
+  width: min(100%, 480px);
+  margin-inline: auto;
+}
+
+.account-card {
+  width: 100%;
+  max-width: 480px;
+  margin: clamp(12px, 5vh, 48px) auto;
+  padding: clamp(23px, 6vw, 42px);
+  background: #fffaf2ed;
+  border: 1px solid #c7ac92;
+  border-radius: 18px;
+}
+
+.account-card h1 {
+  font-size: clamp(30px, 5vw, 39px);
+  margin-bottom: 16px;
+}
+
+.account-card h1:focus {
+  outline: none;
+}
+
+body[data-account-view=auth] .account-card h1 {
+  text-align: center;
+}
+
+.account-brand {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #513325;
+  font: 600 24px var(--serif);
+  margin-bottom: 18px;
+}
+
+.account-brand img {
+  width: 44px;
+  height: 44px;
+  filter: invert(36%) sepia(47%) saturate(980%) hue-rotate(340deg) brightness(95%);
+}
+
+body[data-account-view=session] .account-brand {
+  display: none;
+}
+
+.account-status:not(:empty) {
+  margin-bottom: 12px;
+  color: var(--accent-dark);
+}
+
+#sync-account-email {
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+
+#sync-return,
+#sync-cancel {
+  margin-top: 20px;
+}
+
+@media (max-width: 640px) {
+  .header-actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 12px;
+  }
+}
+
 .sync-actions {
   display: flex;
   flex-wrap: wrap;
@@ -46,18 +161,56 @@ body[data-surface=album] .date-rail,body[data-surface=entry] .date-rail,body[dat
 
 .sync-form {
   display: grid;
-  justify-items: start;
-  gap: 8px;
+  gap: 9px;
   margin-top: 16px;
+}
+
+.sync-field {
+  display: grid;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.sync-field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
 .sync-form input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line, #d6c7ae);
-  border-radius: 6px;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #b7977b;
+  border-radius: 10px;
   color: inherit;
-  background: #fffcf5;
+  background: #fffcf7;
+}
+
+.account-card .button {
+  border-radius: 10px;
+  min-height: 46px;
+}
+
+.sync-form .primary {
+  background: #a95734;
+  margin-top: 10px;
+}
+
+.sync-form .primary:hover {
+  background: #8a4428;
+}
+
+#sync-create-account {
+  width: 100%;
+  margin-top: 10px;
+  border-color: #b7977b;
+}
+
+#sync-back-login,
+#sync-resend {
+  margin-top: 12px;
+  margin-inline-end: 12px;
 }
 
 .sync-actions + .sync-actions {
