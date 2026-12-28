@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   let database;
+  let activeAccount = null;
   const DB = 'xinqing-journal', LEGACY = 'xinqing.entries.v1';
   function transaction(stores, mode, work) {
     return new Promise((resolve, reject) => {
@@ -17,11 +18,14 @@
   }
   async function init() {
     database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB, 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore('entries', { keyPath: 'id' });
-        request.result.createObjectStore('drafts');
-        request.result.createObjectStore('meta');
+      const request = indexedDB.open(DB, 2);
+      request.onupgradeneeded = event => {
+        if (event.oldVersion < 1) {
+          request.result.createObjectStore('entries', { keyPath: 'id' });
+          request.result.createObjectStore('drafts');
+          request.result.createObjectStore('meta');
+        }
+        window.JournalSyncStore.upgrade(request.result);
       };
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error('请关闭其他打开的心晴页面后重试。'));
@@ -39,17 +43,21 @@
     }
     return list();
   }
-  const list = () => transaction(['entries'], 'readonly', tx => tx.objectStore('entries').getAll());
-  function save(entry, draftKey) {
+  const listGuest = () => transaction(['entries'], 'readonly', tx => tx.objectStore('entries').getAll());
+  const list = () => activeAccount ? activeAccount.list() : listGuest();
+  function save(entry, draftKey, expectedVersion) {
+    if (activeAccount) return activeAccount.save(entry, draftKey, expectedVersion);
     return transaction(['entries', 'drafts'], 'readwrite', tx => {
       tx.objectStore('entries').put(entry);
       if (draftKey) tx.objectStore('drafts').delete(draftKey);
     });
   }
-  const remove = id => transaction(['entries', 'drafts'], 'readwrite', tx => { tx.objectStore('entries').delete(id); tx.objectStore('drafts').delete(`edit:${id}`); });
-  const getDraft = key => transaction(['drafts'], 'readonly', tx => tx.objectStore('drafts').get(key));
-  const saveDraft = (key, value) => transaction(['drafts'], 'readwrite', tx => tx.objectStore('drafts').put(value, key));
-  const deleteDraft = key => transaction(['drafts'], 'readwrite', tx => tx.objectStore('drafts').delete(key));
+  const remove = (id, version) => activeAccount
+    ? activeAccount.remove(id, version)
+    : transaction(['entries', 'drafts'], 'readwrite', tx => { tx.objectStore('entries').delete(id); tx.objectStore('drafts').delete(`edit:${id}`); });
+  const getDraft = key => activeAccount ? activeAccount.getDraft(key) : transaction(['drafts'], 'readonly', tx => tx.objectStore('drafts').get(key));
+  const saveDraft = (key, value) => activeAccount ? activeAccount.saveDraft(key, value) : transaction(['drafts'], 'readwrite', tx => tx.objectStore('drafts').put(value, key));
+  const deleteDraft = key => activeAccount ? activeAccount.deleteDraft(key) : transaction(['drafts'], 'readwrite', tx => tx.objectStore('drafts').delete(key));
   const dataURL = blob => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('照片读取失败。')); r.readAsDataURL(blob); });
   async function exportData(entries) {
     const records = [];
@@ -60,7 +68,8 @@
         const { blob, src, ...meta } = photo;
         photos.push({ ...meta, data: await dataURL(blob) });
       }
-      records.push({ ...entry, photos });
+      const { syncVersion, ...portable } = entry;
+      records.push({ ...portable, photos });
     }
     return { format: 'xinqing-photo-journal', version: 1, exportedAt: new Date().toISOString(), entries: records };
   }
@@ -89,6 +98,7 @@
     return records;
   }
   function importRecords(records) {
+    if (activeAccount) return activeAccount.importRecords(records);
     let added = 0, skipped = 0;
     return transaction(['entries'], 'readwrite', tx => {
       const store = tx.objectStore('entries');
@@ -98,5 +108,10 @@
       });
     }).then(() => ({ added, skipped }));
   }
-  window.JournalStore = { init, list, save, remove, getDraft, saveDraft, deleteDraft, exportData, readBackup, importRecords };
+  const account = owner => window.JournalSyncStore.account(database, owner);
+  function selectAccount(owner) {
+    activeAccount = owner ? account(owner) : null;
+    return activeAccount;
+  }
+  window.JournalStore = { init, list, listGuest, save, remove, getDraft, saveDraft, deleteDraft, exportData, readBackup, importRecords, account, selectAccount };
 })();

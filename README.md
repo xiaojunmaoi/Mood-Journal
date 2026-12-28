@@ -2,15 +2,13 @@
 
 一本从一个表情、一句话、一张照片开始的数字手帐。记录日常感受，收藏生活与旅行片刻，回看情绪变化，再给自己一点休息时间。
 
-**A 版登录与注册内测**：[打开登录页（需 Vercel 项目访问权限）](https://moodjournal-git-codex-journal-sync-xiaojunmaois-projects.vercel.app/#account) · [部署记录](https://github.com/xiaojunmaoi/Mood-Journal/deployments)
+**心晴网页版**：[登录或创建账号](https://moodjournal-pi.vercel.app/#account) · [部署记录](https://github.com/xiaojunmaoi/Mood-Journal/deployments)
 
-**公开演示**：[免注册体验（记录保存在当前浏览器）](https://moodjournal-pi.vercel.app/)
-
-**安装与内测**：[安装包说明](docs/RELEASES.md) · [Android 安装与构建](docs/ANDROID.md) · [iOS 工程与签名](docs/IOS.md) · [登录与自动同步内测](https://github.com/xiaojunmaoi/Mood-Journal/blob/codex/journal-sync/docs/SYNC.md)
+**安装与内测**：[安装包说明](docs/RELEASES.md) · [Android 安装与构建](docs/ANDROID.md) · [iOS 工程与签名](docs/IOS.md) · [登录与自动同步内测](docs/SYNC.md)
 
 **产品文档**：[完整 PRD](docs/PRD.md) · [照片手帐](docs/PHOTO-JOURNAL.md) · [首页与时间筛选](docs/TIME-RANGE.md) · [解忧杂货店](docs/SHOP.md) · [视觉与交互验收](design-qa.md)
 
-公开演示可免注册记录，并支持手动备份与恢复。A 版登录、邮箱账号和跨设备自动同步见同步内测分支。情绪分析采用统计，关怀建议采用简单规则，未接入大模型。
+用邮箱创建并验证账号后，即可登录网页版。网页版和 Android 同步内测包登录同一账号后，会自动同步已保存的图文日记。情绪分析采用统计，关怀建议采用简单规则，未接入大模型。
 
 ## 原型展示
 
@@ -111,7 +109,7 @@
 
 ### 示例体验与安装
 
-内置示例手帐与个人记录隔离，可体验新增、编辑和关怀反馈。网页、Android 与 iOS 共用功能代码，但各自保存数据，不自动同步。
+内置示例手帐与个人记录隔离，可体验新增、编辑和关怀反馈。网页、Android 与 iOS 共用功能代码。本机模式下，各设备独立保存记录。
 
 安装包目录只保留最新完整版本，下载与校验信息见 [最新安装包](docs/RELEASES.md)。Android 安装方法见 [安卓文档](docs/ANDROID.md)；iOS 提供 Xcode 工程和工作流生成的**未签名 IPA**，需要苹果签名后才能安装，具体条件与验证范围见 [iOS 文档](docs/IOS.md)。
 
@@ -141,7 +139,7 @@ flowchart LR
 
 ## 数据与能力边界
 
-- 日记、照片和图文草稿保存在 **IndexedDB**；关怀反馈保存在 `localStorage`。没有上传日记的服务器接口，也没有账号、加密保险箱或云同步。
+- 日记、照片和图文草稿保存在 **IndexedDB**，关怀反馈保存在 `localStorage`。配置内测后端后，已保存的账号日记和照片会在登录同一账号的同步版 Android 与 PC 网页之间自动同步。
 - 网页与 App、不同浏览器、不同设备各自保存数据。备份文件可手动转移；同 ID 导入时跳过，不覆盖本机编辑，也不进行冲突合并。
 - 备份仅包含**已保存日记及照片**，不包含草稿和关怀反馈；支持 100 MB 以内的 JSON 文件。备份是明文文件，请自行妥善保存。
 - 单张导入照片不超过 20 MB / 5,000 万像素；应用副本最长边压缩至 1,800px，有 EXIF 等元数据时重新编码，仅确认无相关元数据的小图直接复用，原图不变。HEIC 是否能导入取决于设备解码能力。
@@ -200,6 +198,6 @@ npm run android:sync
 
 ## 部署与素材
 
-GitHub `main` 分支联动原 Vercel 项目，构建 `node build.cjs`，发布 `dist/`，沿用 [固定公开域名](https://moodjournal-pi.vercel.app/)。Android 工作流手动生成 APK，操作见 [安装与构建文档](docs/ANDROID.md)。iOS 另有手动 macOS 构建流程，生成明确标注的未签名 IPA 和模拟器启动截图，见 [iOS 文档](docs/IOS.md)。
+GitHub `main` 分支联动 Vercel，以 `node build.cjs --require-sync` 构建并发布 `dist/`。Android 工作流手动生成 APK，操作见 [安装与构建文档](docs/ANDROID.md)。iOS 另有手动 macOS 构建流程，生成明确标注的未签名 IPA 和模拟器启动截图，见 [iOS 文档](docs/IOS.md)。
 
 纸纹、水彩插画和演示照片由 Image Gen 生成；照片均为虚构素材。图标来自 [Phosphor Icons](https://github.com/phosphor-icons/core)，Capacitor 桥接代码使用 MIT 许可。详见 [素材说明](assets/CREDITS.md)、[图标许可](assets/icons/LICENSE)、[Capacitor 许可](assets/CAPACITOR-LICENSE) 和 [声音来源](assets/audio/CREDITS.html)。

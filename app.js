@@ -8,8 +8,10 @@
   const ENTRY_KEY = 'xinqing.entries.v1', CARE_KEY = 'xinqing.care.v1';
   let entries = [], careLogs = [], demo = false, demoEntries = [...window.AlbumUI.examples(), ...J.examples()], demoCare = [], editingId = null, deletingId = null;
   let selectedMood = 0, currentSuggestion = 'walk', page = 'today', toastTimeout;
-  let rawCorrupt = null, album, shop, readyPromise, storageReady = false, writeReturn = 'album';
+  let rawCorrupt = null, album, shop, sync, readyPromise, storageReady = false, writeReturn = 'album';
   const drafts = { personal: { mood: 0, tags: [], note: '' }, demo: { mood: 4, tags: ['工作'], note: '' } };
+  const quickDrafts = new Map();
+  let journalScope = null;
   const activityNames = { breathe: '1分钟呼吸练习', rain: '温柔雨声', noise: '白噪音', walk: '5分钟散步' };
   let activity = null, activityTimer = null;
   const care = window.CareUI.create({ openActivity });
@@ -96,21 +98,52 @@
     care.select(currentSuggestion);
   }
   async function refreshRecords() { if (storageReady) entries = await window.JournalStore.list(); renderData(); }
-  async function saveRecord(entry, draftKey) {
-    await readyPromise;
-    if (demo) { demoEntries = data().some(e => e.id === entry.id) ? data().map(e => e.id === entry.id ? entry : e) : [...data(), entry]; }
-    else { if (!storageReady) throw new Error('本机数据库暂不可用'); await window.JournalStore.save(entry, draftKey); entries = await window.JournalStore.list(); }
-    renderData();
+  async function changeJournalScope(owner) {
+    if (owner !== journalScope) {
+      if (!demo) drafts.personal = { mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, editingId };
+      quickDrafts.set(journalScope, drafts.personal);
+      drafts.personal = quickDrafts.get(owner) || { mood: 0, tags: [], note: '' };
+      journalScope = owner;
+      if (!demo) {
+        editingId = drafts.personal.editingId || null;
+        setForm(drafts.personal);
+      }
+    }
+    await refreshRecords();
   }
-  async function removeRecord(id) {
+  async function saveRecord(entry, draftKey, expectedVersion) {
+    await readyPromise;
+    let id = entry.id;
+    if (demo) { demoEntries = data().some(e => e.id === entry.id) ? data().map(e => e.id === entry.id ? entry : e) : [...data(), entry]; }
+    else {
+      if (!storageReady) throw new Error('本机数据库暂不可用');
+      id = await window.JournalStore.save(entry, draftKey, expectedVersion) || entry.id;
+      entries = await window.JournalStore.list();
+      sync.schedule(true);
+    }
+    renderData();
+    return id;
+  }
+  async function removeRecord(id, expectedVersion) {
     await readyPromise;
     if (demo) demoEntries = data().filter(e => e.id !== id);
-    else { if (!storageReady) throw new Error('本机数据库暂不可用'); await window.JournalStore.remove(id); entries = await window.JournalStore.list(); }
+    else {
+      if (!storageReady) throw new Error('本机数据库暂不可用');
+      await window.JournalStore.remove(id, expectedVersion);
+      entries = await window.JournalStore.list();
+      sync.schedule(true);
+    }
     // The caller navigates away before re-rendering a removed detail.
   }
   async function changePage(next) {
+    await readyPromise;
     trend.closeMenus();
-    next = /^(today|review|care|album|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
+    next = /^(today|review|care|album|account|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
+    if (sync.needsSignIn() && next !== 'account') {
+      history.replaceState(null, '', '#account');
+      next = 'account';
+    }
+    if (page === 'account' && next !== page && !sync.beforeLeave()) { history.replaceState(null, '', '#account'); return; }
     if (album && !await album.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     if (shop && !await shop.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     $('#save-success').hidden = true;
@@ -121,8 +154,14 @@
     document.body.dataset.surface = surface;
     $$('.page').forEach(section => { section.hidden = section.id !== `page-${surface}`; });
     $$('.main-nav a').forEach(link => { const active = link.dataset.page === nav; link.classList.toggle('active', active); if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
-    document.title = `${{ today: '今日心情', review: '情绪回顾', care: '解忧杂货店', drinks: '骏马特调', 'drink-detail': '酒单详情', 'drink-editor': '收录一杯', album: '我的手帐', editor: '写日记', entry: '日记' }[surface]} · 心晴`;
-    if (album) { try { await readyPromise; await album.route(next); await shop?.route(next); } catch (error) { toast(`页面暂未准备好：${error.message}`); } }
+    if (surface === 'account') $('#journal-sync-button').setAttribute('aria-current', 'page');
+    else $('#journal-sync-button').removeAttribute('aria-current');
+    document.title = `${{ today: '今日心情', review: '情绪回顾', care: '解忧杂货店', drinks: '骏马特调', 'drink-detail': '酒单详情', 'drink-editor': '收录一杯', album: '我的手帐', account: '账号', editor: '写日记', entry: '日记' }[surface]} · 心晴`;
+    if (album) { try { await album.route(next); await shop?.route(next); } catch (error) { toast(`页面暂未准备好：${error.message}`); } }
+    if (surface === 'account' && page === 'account') {
+      await sync.open();
+      if (page === 'account') $('#sync-title').focus({ preventScroll: true });
+    }
     renderData();
   }
   function goto(next) { if (next === 'write') writeReturn = page === 'today' ? 'today' : 'album'; if (location.hash === `#${next}`) changePage(next); else location.hash = next; window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -237,13 +276,22 @@
   ['#close-privacy', '#privacy-understood'].forEach(selector => $(selector).addEventListener('click', () => $('#privacy-dialog').close()));
   window.addEventListener('pagehide', cleanupActivity);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderData(); });
-  album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: refreshRecords, goto, toast, backFromNew: () => goto(writeReturn) });
+  album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: async () => { await refreshRecords(); sync.schedule(); }, goto, toast, backFromNew: () => goto(writeReturn) });
   shop = window.DrinksUI.create({ isDemo: () => demo, goto, toast, toggleDemo });
-  readyPromise = window.JournalStore.init().then(saved => { entries = saved; storageReady = true; renderData(); }).catch(error => { warning(`图文存储暂不可用：${error.message} 旧记录仍可查看，请勿清除浏览器数据。`); });
+  sync = window.JournalSync.create({ refresh: refreshRecords, changeScope: changeJournalScope, toast, goto });
+  readyPromise = window.JournalStore.init().then(async saved => {
+    entries = saved;
+    storageReady = true;
+    await sync.start();
+    renderData();
+  }).catch(error => { warning(`图文存储暂不可用：${error.message} 旧记录仍可查看，请勿清除浏览器数据。`); });
   if (window.Capacitor?.getPlatform() === 'android') {
     window.Capacitor.registerPlugin('App').addListener('backButton', () => {
       const dialog = document.querySelector('dialog[open]');
-      if (dialog) { dialog.close(); return; }
+      if (dialog) {
+        dialog.close();
+        return;
+      }
       if (trend.closeMenus()) return;
       if (page === 'drink-write' || page.startsWith('drink-edit/')) { $('#drink-editor-cancel').click(); return; }
       if (page.startsWith('drink/')) { goto('drinks'); return; }

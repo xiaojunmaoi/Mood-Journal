@@ -2,6 +2,11 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      sync_preview:
+        description: Build the Android and PC sync preview
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,11 +26,17 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install dependencies and verify web app
+        env:
+          SUPABASE_URL: ${{ inputs.sync_preview && vars.SUPABASE_URL || '' }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ inputs.sync_preview && vars.SUPABASE_PUBLISHABLE_KEY || '' }}
         run: |
           npm ci
           npm run check
           npm test
           python3 -m unittest discover -s tests -p test_installer_retention.py
+          if [ "${{ inputs.sync_preview }}" = "true" ]; then
+            test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" || exit 1
+          fi
           npm run android:sync
       - uses: android-actions/setup-android@v4.0.4
         with:
@@ -33,11 +44,13 @@ jobs:
       - name: Prepare Android SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build installable debug APK
+        if: ${{ !inputs.sync_preview }}
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleAlbumPreview --no-daemon --stacktrace
       - name: Verify APK signature and packaged resources
+        if: ${{ !inputs.sync_preview }}
         run: |
           mkdir -p apk-output
           cp android/app/build/outputs/apk/albumPreview/app-albumPreview.apk apk-output/xinqing-album-v1.3.2-preview.apk
@@ -47,11 +60,44 @@ jobs:
           cd apk-output
           sha256sum xinqing-album-v1.3.2-preview.apk > SHA256SUMS.txt
       - name: Organize versioned installer
+        if: ${{ !inputs.sync_preview }}
         run: python3 scripts/archive-installers.py --version 1.3.2 --android-dir apk-output --root installer-output --source-sha "$GITHUB_SHA"
       - uses: actions/upload-artifact@v7.0.1
+        if: ${{ !inputs.sync_preview }}
         with:
           name: xinqing-album-v1.3.2-preview
           path: installer-output/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - name: Build and verify signed sync APK
+        if: ${{ inputs.sync_preview }}
+        env:
+          SYNC_KEYSTORE_BASE64: ${{ secrets.ANDROID_SYNC_KEYSTORE_BASE64 }}
+          ANDROID_SYNC_STORE_PASSWORD: ${{ secrets.ANDROID_SYNC_STORE_PASSWORD }}
+          ANDROID_SYNC_KEY_ALIAS: ${{ secrets.ANDROID_SYNC_KEY_ALIAS }}
+          ANDROID_SYNC_KEY_PASSWORD: ${{ secrets.ANDROID_SYNC_KEY_PASSWORD }}
+        run: |
+          test -n "$SYNC_KEYSTORE_BASE64" && test -n "$ANDROID_SYNC_STORE_PASSWORD" && test -n "$ANDROID_SYNC_KEY_ALIAS" && test -n "$ANDROID_SYNC_KEY_PASSWORD" || exit 1
+          export ANDROID_SYNC_KEYSTORE="$RUNNER_TEMP/xinqing-sync.keystore"
+          trap 'rm -f -- "$ANDROID_SYNC_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$SYNC_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_SYNC_KEYSTORE"
+          chmod +x android/gradlew
+          android/gradlew -p android assembleSyncPreview --no-daemon
+          mkdir -p sync-apk-output
+          apk=sync-apk-output/xinqing-1.4.0-sync-preview.apk
+          cp android/app/build/outputs/apk/syncPreview/app-syncPreview.apk "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > sync-apk-output/signature.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > sync-apk-output/package-info.txt
+          python3 scripts/verify-apk.py "$apk" --sync-preview
+          cd sync-apk-output
+          sha256sum xinqing-1.4.0-sync-preview.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7.0.1
+        if: ${{ inputs.sync_preview }}
+        with:
+          name: xinqing-1.4.0-sync-preview
+          path: sync-apk-output/
           retention-days: 30
           if-no-files-found: error
           compression-level: 0
