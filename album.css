@@ -67,8 +67,7 @@ body[data-surface=account][data-account-view=auth] .demo-banner {
 }
 
 body[data-surface=account][data-account-view=auth] {
-  background: #f7ecdc url('assets/paper.png') center / 820px;
-  background-blend-mode: multiply;
+  background: linear-gradient(125deg, #fcf9f3c9, #e9e1d6d9), url('assets/paper.png') center / 820px;
 }
 
 body[data-surface=account][data-account-view=auth] main {
@@ -78,24 +77,28 @@ body[data-surface=account][data-account-view=auth] main {
   padding: 24px 18px;
 }
 
-#page-account {
-  width: min(100%, 480px);
+.account-page {
+  width: min(100%, 490px);
   margin-inline: auto;
 }
 
 .account-card {
-  width: 100%;
-  max-width: 480px;
   margin: clamp(12px, 5vh, 48px) auto;
-  padding: clamp(23px, 6vw, 42px);
-  background: #fffaf2ed;
-  border: 1px solid #c7ac92;
-  border-radius: 18px;
+  padding: clamp(24px, 6vw, 42px);
+  background: #fbf7f0;
+  border: 1px solid #ded5c9;
+  border-radius: 20px;
+}
+
+body[data-account-view=auth] .account-card {
+  color: #332720;
+  box-shadow: 0 12px 32px #3f2c2012;
 }
 
 .account-card h1 {
-  font-size: clamp(30px, 5vw, 39px);
-  margin-bottom: 16px;
+  font-size: clamp(32px, 5vw, 40px);
+  letter-spacing: 0;
+  margin-bottom: 22px;
 }
 
 .account-card h1:focus {
@@ -107,18 +110,25 @@ body[data-account-view=auth] .account-card h1 {
 }
 
 .account-brand {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  color: #513325;
-  font: 600 24px var(--serif);
-  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: 600 30px var(--serif);
+  margin-bottom: 26px;
 }
 
-.account-brand img {
-  width: 44px;
-  height: 44px;
-  filter: invert(36%) sepia(47%) saturate(980%) hue-rotate(340deg) brightness(95%);
+.account-sun {
+  display: block;
+  width: 42px;
+  height: 25px;
+  color: #a34d32;
+  background: currentColor;
+  mask: url('assets/icons/sun.svg') center top / 42px 42px no-repeat;
+}
+
+.account-brand-mark {
+  border-bottom: 1.5px solid #a34d32;
 }
 
 body[data-account-view=session] .account-brand {
@@ -146,6 +156,21 @@ body[data-account-view=session] .account-brand {
     grid-row: 1;
     gap: 12px;
   }
+
+  body[data-surface=account][data-account-view=auth] {
+    background: #fbf7f0;
+  }
+
+  body[data-surface=account][data-account-view=auth] main {
+    padding: 40px 26px;
+  }
+
+  body[data-account-view=auth] .account-card {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 .sync-actions {
@@ -161,14 +186,14 @@ body[data-account-view=session] .account-brand {
 
 .sync-form {
   display: grid;
-  gap: 9px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 18px;
 }
 
 .sync-field {
   display: grid;
   gap: 8px;
-  margin-top: 7px;
+  margin-top: 12px;
 }
 
 .sync-field-label {
@@ -179,22 +204,71 @@ body[data-account-view=session] .account-brand {
 
 .sync-form input {
   width: 100%;
-  min-height: 46px;
-  padding: 9px 12px;
-  border: 1px solid #b7977b;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #ad9d8d;
   border-radius: 10px;
   color: inherit;
-  background: #fffcf7;
+  background: #fdfaf5;
+  font-size: 16px;
+}
+
+.sync-password-control {
+  position: relative;
+}
+
+.sync-password-control input {
+  padding-inline-end: 48px;
+}
+
+.sync-password-control .text-button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 44px;
+  padding: 0;
+}
+
+.sync-eye {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 75% 15%;
+  transform: rotate(45deg);
+}
+
+.sync-eye::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.sync-password-control button[aria-pressed=true] .sync-eye::after {
+  content: '';
+  position: absolute;
+  height: 22px;
+  border-left: 1.5px solid currentColor;
+}
+
+#sync-forgot {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .account-card .button {
   border-radius: 10px;
-  min-height: 46px;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .sync-form .primary {
-  background: #a95734;
-  margin-top: 10px;
+  background: #9b4c35;
+  margin-top: 16px;
 }
 
 .sync-form .primary:hover {
@@ -203,8 +277,8 @@ body[data-account-view=session] .account-brand {
 
 #sync-create-account {
   width: 100%;
-  margin-top: 10px;
-  border-color: #b7977b;
+  margin-top: 12px;
+  border-color: #958170;
 }
 
 #sync-back-login,

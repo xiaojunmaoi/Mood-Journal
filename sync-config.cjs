@@ -8,6 +8,9 @@ const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
 if (Boolean(url) !== Boolean(key)) {
   throw new Error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY together.');
 }
+if (process.argv.includes('--require-sync') && !url) {
+  throw new Error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Vercel before deploying the account-enabled site.');
+}
 
 let config = null;
 if (url) {

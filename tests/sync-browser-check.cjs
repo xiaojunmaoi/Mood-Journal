@@ -209,6 +209,10 @@ async function page(browser, mobile = false) {
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   await wait("!document.querySelector('#page-account').hidden && !document.querySelector('#sync-auth').hidden", 'login page');
   assert(await evaluate("getComputedStyle(document.querySelector('.site-header')).display === 'none' && document.querySelector('#sync-return').hidden"));
+  await click('#sync-password-toggle');
+  assert.equal(await evaluate("document.querySelector('#sync-password').type"), 'text');
+  await click('#sync-password-toggle');
+  assert.equal(await evaluate("document.querySelector('#sync-password').type"), 'password');
   return { send, evaluate, wait, click };
 }
 

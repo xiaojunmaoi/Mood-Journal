@@ -196,9 +196,9 @@
         <div class="detail-toolbar"><a href="#album" class="text-button"><img src="assets/icons/caret-left.svg" class="icon" alt="">我的手帐</a><details class="entry-menu"><summary aria-label="日记操作">更多</summary><div><button id="detail-edit" class="text-button" type="button">编辑日记</button><button id="detail-delete" class="text-button" type="button">删除日记</button></div></details></div>
         <article class="reading-paper"><p id="detail-date" class="eyebrow"></p><h1 id="detail-title"></h1><div id="detail-photos" class="detail-photos"></div><p id="detail-note" class="detail-note"></p><div id="detail-mood" class="detail-mood"></div><div id="detail-tags" class="entry-tags"></div></article>
       </section>
-      <section id="page-account" class="page" aria-labelledby="sync-title" hidden>
+      <section id="page-account" class="page account-page" aria-labelledby="sync-title" hidden>
         <div class="account-card">
-          <div class="account-brand"><img src="assets/icons/sun.svg" alt=""><span>心晴</span></div>
+          <div class="account-brand"><span class="account-brand-mark" aria-hidden="true"><span class="account-sun"></span></span><span>心晴</span></div>
           <h1 id="sync-title" tabindex="-1">登录</h1>
           <p id="sync-status" class="account-status" role="status">账号服务暂不可用。</p>
           <div id="sync-auth" hidden>
@@ -210,7 +210,10 @@
                   <label for="sync-password">密码</label>
                   <button type="button" id="sync-forgot" class="text-button" data-sync-action>忘记密码？</button>
                 </div>
-                <input id="sync-password" type="password" autocomplete="current-password" maxlength="128">
+                <div class="sync-password-control">
+                  <input id="sync-password" type="password" autocomplete="current-password" maxlength="128">
+                  <button type="button" id="sync-password-toggle" class="text-button" aria-label="显示密码" aria-controls="sync-password" aria-pressed="false" data-sync-action><span class="sync-eye" aria-hidden="true"></span></button>
+                </div>
                 <p id="sync-password-help" class="fine-print" hidden>至少 8 个字符。</p>
               </div>
               <button type="submit" id="sync-email-submit" class="button primary" data-sync-action>登录</button>

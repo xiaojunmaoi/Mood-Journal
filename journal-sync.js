@@ -13,6 +13,7 @@
     const accountLink = byId('journal-sync-button');
     const emailInput = byId('sync-email');
     const passwordInput = byId('sync-password');
+    const passwordToggle = byId('sync-password-toggle');
     const codeInput = byId('sync-code');
     const newPasswordInput = byId('sync-new-password');
     const status = byId('sync-status');
@@ -224,8 +225,18 @@
       authMode = 'login';
       codeInput.value = '';
       passwordInput.value = '';
+      setPasswordVisibility(false);
       newPasswordInput.value = '';
     }
+
+    function setPasswordVisibility(visible) {
+      passwordInput.type = visible ? 'text' : 'password';
+      passwordToggle.setAttribute('aria-pressed', String(visible));
+    }
+
+    passwordToggle.addEventListener('click', () => {
+      setPasswordVisibility(passwordInput.type === 'password');
+    });
 
     async function open() {
       if (user) emailInput.value = user.email;
@@ -285,6 +296,7 @@
       if (!email) return;
       const password = passwordInput.value;
       passwordInput.value = '';
+      setPasswordVisibility(false);
       const loggedIn = await perform(async () => {
         if (action) await api.sendSignInEmail(email, false);
         else if (authMode === 'signup') await api.signUp(email, password);

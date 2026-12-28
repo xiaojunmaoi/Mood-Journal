@@ -7,7 +7,7 @@ Web 与 Android 构建使用同一个 Supabase 项目。没有同步配置时，
 1. 在 Supabase 内测项目应用 [数据库迁移](../supabase/migrations/202612030001_journal_sync.sql)。数据库按登录用户隔离日记，照片桶为私有。执行 [数据库回归](../supabase/tests/journal_sync.sql) 校验权限和同步协议。
 2. 启用 Supabase 的邮箱和密码登录，并开启邮箱确认。配置自定义 SMTP 后，把注册确认和密码重置模板改为发送 `{{ .Token }}` 验证码，供外部用户注册和找回密码。使用默认邮件服务内测时，项目团队成员也可以在相应验证框粘贴邮件中的原始链接。已有邮箱账号可通过「忘记密码」设置密码。
 3. 使用 Supabase CLI 部署 `supabase functions deploy journal-account --no-verify-jwt --project-ref <project-ref>`。该函数通过 Auth 服务校验访问令牌并核对近期邮箱验证时间。函数使用平台注入的服务端密钥。
-4. 将 `.env.example` 复制为 `.env`，填入项目 URL 和 `sb_publishable_…` 公开密钥。Vercel 预览环境和 GitHub Actions 仓库变量也使用同一对值。管理密钥仅供服务端使用。
+4. 将 `.env.example` 复制为 `.env`，填入项目 URL 和 `sb_publishable_…` 公开密钥。Vercel 的 Preview 和 Production 环境也需要配置这两个变量，保存后重新部署。GitHub Actions 的 Android 同步包使用同名仓库变量。管理密钥仅供服务端使用。
 
 ## 构建
 
