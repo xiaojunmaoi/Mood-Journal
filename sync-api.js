@@ -51,6 +51,14 @@
         const error = new Error('云端请求未完成。');
         error.status = response.status;
         error.code = result?.code || result?.error_code || result?.error;
+        if (path === '/auth/v1/recover' && response.status === 429) {
+          const retryAfter = response.headers.get('Retry-After') || '';
+          error.retryAfter = /^\d+$/.test(retryAfter) ? Number(retryAfter)
+            : Math.max(0, Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000)) || 0;
+          const detail = result?.msg || result?.message || '';
+          const wait = /you can only request this after (\d+) seconds?/i.exec(detail);
+          error.emailWait = wait ? Number(wait[1]) : 0;
+        }
         throw error;
       }
       return result;

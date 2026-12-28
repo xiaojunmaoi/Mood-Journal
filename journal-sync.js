@@ -2,6 +2,7 @@
   'use strict';
   const api = window.JournalSyncAPI;
   const Store = window.JournalStore;
+  const RECOVERY_RESEND_INTERVAL = 60;
   const byId = id => document.getElementById(id);
   const withAccountLock = (owner, work) => navigator.locks
     ? navigator.locks.request('xinqing-journal-' + owner, work)
@@ -15,12 +16,17 @@
     const passwordInput = byId('sync-password');
     const passwordToggle = byId('sync-password-toggle');
     const codeInput = byId('sync-code');
+    const emailSubmit = byId('sync-email-submit');
+    const resendButton = byId('sync-resend');
+    const useRecoveryMail = byId('sync-use-recovery-mail');
+    const recoveryWaitStatus = byId('sync-recovery-wait');
     const status = byId('sync-status');
     const albumStatus = byId('album-sync-status');
     const privacyNote = byId('sync-privacy-note');
     let user, account, running, timer, requested = false;
     let busy = false, sentTo, action, authMode = 'login', requiresLogin = false, guestCount = 0;
-    let recoveryPassword = '';
+    const recoveryWaitUntil = new Map();
+    let recoveryPassword = '', recoveryTimer;
 
     function message(text) {
       status.textContent = text;
@@ -47,8 +53,9 @@
       byId('sync-password-label').textContent = recovering ? '新密码' : '密码';
       byId('sync-password-help').hidden = !settingPassword;
       byId('sync-forgot').hidden = settingPassword;
-      byId('sync-email-submit').textContent = action ? '发送验证邮件' : recovering ? '发送验证码'
+      emailSubmit.textContent = action ? '发送验证邮件' : recovering ? '发送验证码'
         : signingUp ? '创建账号' : '登录';
+      useRecoveryMail.hidden = !recovering;
       byId('sync-code-form').hidden = !verifying || !sentTo;
       byId('sync-code-help').textContent = recovering
         ? '输入邮件中的验证码。如果邮件只有重置链接，请复制链接地址并粘贴到这里。'
@@ -56,7 +63,7 @@
       byId('sync-code-submit').textContent = recovering ? '重置密码' : '验证邮箱';
       byId('sync-create-account').hidden = Boolean(user || sentTo || action || authMode !== 'login');
       byId('sync-back-login').hidden = Boolean(action || authMode === 'login');
-      byId('sync-resend').hidden = !sentTo;
+      resendButton.hidden = !sentTo;
       byId('sync-account-email').textContent = user?.email || '';
       byId('sync-session').hidden = verifying;
       byId('sync-guest').hidden = !guestCount;
@@ -68,6 +75,32 @@
       passwordInput.minLength = settingPassword ? 8 : 0;
       passwordInput.autocomplete = settingPassword ? 'new-password' : 'current-password';
       panel.querySelectorAll('button[data-sync-action]').forEach(button => { button.disabled = busy; });
+      renderRecoveryWait();
+    }
+
+    function recoveryWait(email) {
+      const deadline = Math.max(recoveryWaitUntil.get(email.toLowerCase()) || 0, recoveryWaitUntil.get('') || 0);
+      return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    }
+
+    function setRecoveryWait(email, seconds) {
+      const now = Date.now();
+      for (const [key, deadline] of recoveryWaitUntil) {
+        if (deadline <= now) recoveryWaitUntil.delete(key);
+      }
+      recoveryWaitUntil.set(email.toLowerCase(), now + seconds * 1000);
+    }
+
+    function renderRecoveryWait() {
+      clearTimeout(recoveryTimer);
+      const seconds = authMode === 'recovery' ? recoveryWait(sentTo || emailInput.value.trim()) : 0;
+      emailSubmit.disabled = resendButton.disabled = busy || seconds > 0;
+      recoveryWaitStatus.hidden = seconds === 0;
+      if (!seconds) return;
+      const minutes = Math.floor(seconds / 60);
+      const remaining = minutes ? `${minutes} 分 ${seconds % 60} 秒` : `${seconds} 秒`;
+      recoveryWaitStatus.textContent = `${remaining}后可再次尝试发送，已有邮件可以继续验证。`;
+      recoveryTimer = setTimeout(renderRecoveryWait, 1000);
     }
 
     async function select(owner) {
@@ -239,6 +272,7 @@
     passwordToggle.addEventListener('click', () => {
       setPasswordVisibility(passwordInput.type === 'password');
     });
+    emailInput.addEventListener('input', renderRecoveryWait);
 
     async function open() {
       if (user) emailInput.value = user.email;
@@ -283,10 +317,26 @@
       return '邮件操作未完成，请核对邮箱或稍后重试。';
     }
 
-    function showVerification(email) {
+    async function sendRecovery(email) {
+      await api.requestPasswordReset(email);
+      setRecoveryWait(email, RECOVERY_RESEND_INTERVAL);
+    }
+
+    function recoverySendError(error, email) {
+      if (error.status !== 429) return sendError(error);
+      const outOfQuota = error.code === 'over_email_send_rate_limit' && !error.emailWait;
+      const wait = Math.max(error.retryAfter, error.emailWait) || RECOVERY_RESEND_INTERVAL;
+      setRecoveryWait(outOfQuota ? '' : email, wait);
+      if (outOfQuota) return error.retryAfter ? '邮件发送额度已用完。' : '邮件发送额度已用完，恢复可能需要约 1 小时。';
+      return error.emailWait ? '距离上次发送邮件太近。' : sendError(error);
+    }
+
+    function showVerification(email, useExistingMail = false) {
       sentTo = email;
       codeInput.value = '';
-      const instruction = authMode === 'recovery' ? '如果邮箱已注册，请查收重置邮件，并回到本页完成验证。' : '请查收邮箱验证邮件。';
+      const instruction = authMode === 'recovery'
+        ? (useExistingMail ? '请使用已收到的重置邮件完成验证。' : '如果邮箱已注册，请查收重置邮件，并回到本页完成验证。')
+        : '请查收邮箱验证邮件。';
       message(instruction);
       render();
       codeInput.focus();
@@ -295,19 +345,23 @@
     byId('sync-email-form').addEventListener('submit', async event => {
       event.preventDefault();
       const email = emailInput.value.trim();
-      if (!email) return;
+      const recovering = authMode === 'recovery';
+      const useExistingMail = recovering && event.submitter === useRecoveryMail;
+      if (busy || !email || (recovering && !useExistingMail && recoveryWait(email))) return;
       const password = passwordInput.value;
-      passwordInput.value = '';
+      if (!recovering) passwordInput.value = '';
       setPasswordVisibility(false);
       const loggedIn = await perform(async () => {
         if (action) await api.sendSignInEmail(email, false);
         else if (authMode === 'signup') await api.signUp(email, password);
-        else if (authMode === 'recovery') {
-          await api.requestPasswordReset(email);
+        else if (recovering) {
+          if (!useExistingMail) await sendRecovery(email);
           recoveryPassword = password;
+          passwordInput.value = '';
         } else return signedIn(await api.signIn(email, password, user?.id));
-        showVerification(email);
+        showVerification(email, useExistingMail);
       }, error => {
+        if (recovering) return recoverySendError(error, email);
         if (action || authMode !== 'login' || error.status === 429) return sendError(error);
         if (error.code === 'email_not_confirmed') return '请先验证邮箱，再登录。';
         if (error.status === 400 || error.status === 401) return '邮箱或密码有误，请重试。';
@@ -316,12 +370,17 @@
       if (loggedIn) goto('album');
     });
 
-    byId('sync-resend').addEventListener('click', () => perform(async () => {
-      if (action) await api.sendSignInEmail(sentTo, false);
-      else if (authMode === 'signup') await api.resendSignUp(sentTo);
-      else await api.requestPasswordReset(sentTo);
-      showVerification(sentTo);
-    }, sendError));
+    resendButton.addEventListener('click', () => {
+      const email = sentTo;
+      const recovering = authMode === 'recovery';
+      if (!email || (recovering && recoveryWait(email))) return;
+      return perform(async () => {
+        if (action) await api.sendSignInEmail(email, false);
+        else if (authMode === 'signup') await api.resendSignUp(email);
+        else await sendRecovery(email);
+        showVerification(email);
+      }, error => recovering ? recoverySendError(error, email) : sendError(error));
+    });
 
     byId('sync-code-form').addEventListener('submit', async event => {
       event.preventDefault();

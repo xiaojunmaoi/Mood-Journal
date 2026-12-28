@@ -217,6 +217,7 @@
                 <p id="sync-password-help" class="fine-print" hidden>至少 8 个字符。</p>
               </div>
               <button type="submit" id="sync-email-submit" class="button primary" data-sync-action>登录</button>
+              <button type="submit" id="sync-use-recovery-mail" class="button outline" data-sync-action hidden>已有邮件，继续验证</button>
             </form>
             <form id="sync-code-form" class="sync-form" hidden>
               <label for="sync-code">邮箱验证码</label>
@@ -227,6 +228,7 @@
             <button type="button" id="sync-create-account" class="button outline" data-sync-action>创建账号</button>
             <button type="button" id="sync-back-login" class="text-button" data-sync-action hidden>返回登录</button>
             <button type="button" id="sync-resend" class="text-button" data-sync-action hidden>重新发送</button>
+            <p id="sync-recovery-wait" class="fine-print" role="timer" hidden></p>
           </div>
           <div id="sync-session" hidden>
             <p id="sync-account-email"></p>
