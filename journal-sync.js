@@ -21,7 +21,6 @@
     const recoverySend = byId('sync-recovery-send');
     const resendButton = byId('sync-resend');
     const useRecoveryMail = byId('sync-use-recovery-mail');
-    const recoveryWaitStatus = byId('sync-recovery-wait');
     const status = byId('sync-status');
     const albumStatus = byId('album-sync-status');
     const privacyNote = byId('sync-privacy-note');
@@ -61,7 +60,6 @@
       byId('sync-recovery-fields').hidden = !recovering;
       recoveryCode.disabled = !canVerifyRecovery;
       recoveryCode.required = canVerifyRecovery;
-      recoverySend.textContent = canVerifyRecovery ? '重新发送' : '发送验证码';
       byId('sync-recovery-code-help').textContent = canVerifyRecovery
         ? '输入邮件中的验证码，或粘贴邮件里的重置链接地址。'
         : '发送验证码后，可在此输入。';
@@ -103,12 +101,8 @@
       clearTimeout(recoveryTimer);
       const seconds = authMode === 'recovery' ? recoveryWait(sentTo || emailInput.value.trim()) : 0;
       recoverySend.disabled = busy || seconds > 0;
-      recoveryWaitStatus.hidden = seconds === 0;
-      if (!seconds) return;
-      const minutes = Math.floor(seconds / 60);
-      const remaining = minutes ? `${minutes} 分 ${seconds % 60} 秒` : `${seconds} 秒`;
-      recoveryWaitStatus.textContent = `${remaining}后可再次尝试发送，已有邮件可以继续验证。`;
-      recoveryTimer = setTimeout(renderRecoveryWait, 1000);
+      recoverySend.textContent = seconds ? `发送验证码（${seconds}s）` : sentTo ? '重新发送' : '发送验证码';
+      if (seconds) recoveryTimer = setTimeout(renderRecoveryWait, 1000);
     }
 
     async function select(owner) {

@@ -279,7 +279,11 @@ async function recover(page, email, proof = '123456') {
   await fillCredentials(page, email, newPassword);
   await page.click('#sync-recovery-send');
   await page.wait("!document.querySelector('#sync-recovery-code').disabled && !document.querySelector('#sync-email-submit').disabled", 'password recovery verification form');
-  assert(await page.evaluate("document.activeElement.id === 'sync-recovery-code' && document.querySelector('#sync-password').type === 'password' && document.querySelector('#sync-recovery-send').disabled && !document.querySelector('#sync-recovery-wait').hidden"));
+  assert(await page.evaluate(`(() => {
+    const send = document.querySelector('#sync-recovery-send');
+    return document.activeElement.id === 'sync-recovery-code' && document.querySelector('#sync-password').type === 'password' &&
+      send.disabled && /^发送验证码（[0-9]+s）$/.test(send.textContent) && !document.querySelector('#sync-recovery-wait');
+  })()`));
   await submitRecoveryProof(page, '000000');
   await page.wait("document.querySelector('#sync-status').textContent.includes('核对验证码')", 'invalid recovery code rejected');
   assert.equal(getAccount(email).password, originalPassword);
@@ -294,7 +298,7 @@ async function recoverWithExistingMail(page, email, proof) {
   recoveryLimit = 'For security purposes, you can only request this after 2 seconds.';
   await page.click('#sync-recovery-send');
   await page.wait("document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-status').textContent.includes('距离上次发送')", 'mail interval distinguished from quota');
-  await page.wait("!document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-recovery-wait').hidden", 'send button enabled after countdown');
+  await page.wait("!document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-recovery-send').textContent === '发送验证码'", 'send button label restored after countdown');
 
   recoveryLimit = 'email rate limit exceeded';
   await page.click('#sync-recovery-send');
