@@ -302,7 +302,16 @@ async function recoverWithExistingMail(page, email, proof) {
 
   recoveryLimit = 'email rate limit exceeded';
   await page.click('#sync-recovery-send');
-  await page.wait("document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-status').textContent.includes('额度已用完')", 'project mail quota');
+  await page.wait(`(() => {
+    const send = document.querySelector('#sync-recovery-send');
+    const notice = document.querySelector('#sync-recovery-error');
+    const code = document.querySelector('#sync-recovery-code');
+    return send.disabled && /发送验证码（(29[0-9]|300)s）/.test(send.textContent) &&
+      !notice.hidden && notice.textContent.includes('5 分钟后重试') &&
+      getComputedStyle(notice).color === 'rgb(162, 45, 45)' &&
+      notice.getBoundingClientRect().top > code.getBoundingClientRect().bottom &&
+      !document.querySelector('#sync-status').textContent.includes('额度已用完');
+  })()`, 'project quota displayed beneath the code input with a five-minute retry');
   const requests = recoveryRequests;
   await page.click('#sync-recovery-send');
   assert.equal(recoveryRequests, requests, 'a duplicate submission cannot send mail during cooldown');

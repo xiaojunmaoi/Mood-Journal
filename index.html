@@ -220,9 +220,10 @@
               <div id="sync-recovery-fields" class="sync-field" hidden>
                 <label for="sync-recovery-code">邮箱验证码</label>
                 <div class="sync-recovery-control">
-                  <input id="sync-recovery-code" autocomplete="one-time-code" maxlength="2048" aria-describedby="sync-recovery-code-help" spellcheck="false" autocapitalize="off" disabled>
+                  <input id="sync-recovery-code" autocomplete="one-time-code" maxlength="2048" aria-describedby="sync-recovery-code-help sync-recovery-error" spellcheck="false" autocapitalize="off" disabled>
                   <button type="button" id="sync-recovery-send" class="button outline" data-sync-action>发送验证码</button>
                 </div>
+                <p id="sync-recovery-error" class="sync-field-error" role="alert" hidden></p>
                 <p id="sync-recovery-code-help" class="fine-print"></p>
               </div>
               <button type="submit" id="sync-email-submit" class="button primary" data-sync-action>登录</button>

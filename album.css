@@ -237,6 +237,11 @@ body[data-account-view=session] .account-brand {
   background: var(--paper);
 }
 
+.sync-field-error {
+  color: #a22d2d;
+  font-size: 14px;
+}
+
 #sync-use-recovery-mail {
   justify-self: start;
 }

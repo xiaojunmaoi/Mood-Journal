@@ -3,6 +3,7 @@
   const api = window.JournalSyncAPI;
   const Store = window.JournalStore;
   const RECOVERY_RESEND_INTERVAL = 60;
+  const RECOVERY_QUOTA_RETRY_INTERVAL = 5 * 60;
   const byId = id => document.getElementById(id);
   const withAccountLock = (owner, work) => navigator.locks
     ? navigator.locks.request('xinqing-journal-' + owner, work)
@@ -19,6 +20,7 @@
     const emailSubmit = byId('sync-email-submit');
     const recoveryCode = byId('sync-recovery-code');
     const recoverySend = byId('sync-recovery-send');
+    const recoveryNotice = byId('sync-recovery-error');
     const resendButton = byId('sync-resend');
     const useRecoveryMail = byId('sync-use-recovery-mail');
     const status = byId('sync-status');
@@ -31,6 +33,11 @@
 
     function message(text) {
       status.textContent = text;
+    }
+
+    function showRecoveryNotice(text = '') {
+      recoveryNotice.hidden = !text;
+      recoveryNotice.textContent = text;
     }
 
     function syncMessage(text) {
@@ -262,6 +269,7 @@
       authMode = 'login';
       codeInput.value = '';
       recoveryCode.value = '';
+      showRecoveryNotice();
       passwordInput.value = '';
       setPasswordVisibility(false);
     }
@@ -334,9 +342,15 @@
     function recoverySendError(error, email) {
       if (error.status !== 429) return sendError(error);
       const outOfQuota = error.code === 'over_email_send_rate_limit' && !error.emailWait;
+      if (outOfQuota) {
+        const wait = Math.max(error.retryAfter || 0, RECOVERY_QUOTA_RETRY_INTERVAL);
+        setRecoveryWait('', wait);
+        const retry = wait === RECOVERY_QUOTA_RETRY_INTERVAL ? '请在 5 分钟后重试。' : '请在按钮倒计时结束后重试。';
+        showRecoveryNotice(`邮件发送额度已用完。${retry}已有邮件仍可用于验证。`);
+        return '';
+      }
       const wait = Math.max(error.retryAfter, error.emailWait) || RECOVERY_RESEND_INTERVAL;
-      setRecoveryWait(outOfQuota ? '' : email, wait);
-      if (outOfQuota) return error.retryAfter ? '邮件发送额度已用完。' : '邮件发送额度已用完，恢复可能需要约 1 小时。';
+      setRecoveryWait(email, wait);
       return error.emailWait ? '距离上次发送邮件太近。' : sendError(error);
     }
 
@@ -363,6 +377,7 @@
         if (busy || !emailInput.reportValidity() || !passwordInput.reportValidity()) return;
         if (!sending) return openRecoveryCode(email, '请使用已收到的重置邮件完成验证。');
         if (recoveryWait(email)) return;
+        showRecoveryNotice();
         setPasswordVisibility(false);
         return perform(async () => {
           await sendRecovery(email);
