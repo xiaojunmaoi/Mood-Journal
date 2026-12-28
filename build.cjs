@@ -22,6 +22,6 @@ fs.mkdirSync(audioOutput, { recursive: true });
 for (const name of fs.readdirSync(path.join(__dirname, 'assets/audio'))) {
   fs.copyFileSync(path.join(__dirname, 'assets/audio', name), path.join(audioOutput, name));
 }
-console.log('Static HTML prototype built in dist/');
-
 fs.copyFileSync(path.join(__dirname, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(output, 'assets/capacitor-core.js'));
+fs.copyFileSync(path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(output, 'assets/supabase-auth.js'));
+console.log('Static HTML prototype built in dist/');

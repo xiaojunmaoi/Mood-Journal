@@ -2,6 +2,8 @@
 
 Web 与 Android 构建使用同一个 Supabase 项目。没有同步配置时，应用采用本机模式。
 
+两端打包同一版 Supabase 官方认证 SDK，继续用现有 Supabase 账号访问云端日记。网页将登录会话保存在当前标签页，Android 使用系统密钥库保护登录会话。已登录的设备离线写入可继续保存在本机，联网后自动同步。
+
 ## 配置内测环境
 
 1. 在 Supabase 内测项目应用 [数据库迁移](../supabase/migrations/202612030001_journal_sync.sql)。数据库按登录用户隔离日记，照片桶为私有。执行 [数据库回归](../supabase/tests/journal_sync.sql) 校验权限和同步协议。

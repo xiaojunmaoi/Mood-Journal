@@ -15,9 +15,11 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types['.js'], 'Cache-Control': 'no-store' }).end(syncConfig);
     return;
   }
-  const full = path.resolve(__dirname, relative);
+  const full = relative === 'assets/supabase-auth.js'
+    ? path.join(__dirname, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')
+    : path.resolve(__dirname, relative);
   const assetRoot = path.join(__dirname, 'assets') + path.sep;
-  if (!allowed.has(relative) && !['sync-api.js', 'sync-store.js', 'journal-sync.js'].includes(relative) && !full.startsWith(assetRoot)) { res.writeHead(404).end('Not found'); return; }
+  if (!allowed.has(relative) && !['sync-api.js', 'sync-store.js', 'journal-sync.js', 'assets/supabase-auth.js'].includes(relative) && !full.startsWith(assetRoot)) { res.writeHead(404).end('Not found'); return; }
   fs.readFile(full, (error, body) => {
     if (error) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, { 'Content-Type': types[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(body);

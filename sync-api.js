@@ -1,16 +1,16 @@
-/* Supabase HTTP adapter shared by the static site and the Capacitor bundle. */
+/* Supabase Auth and sync adapter shared by the site and the Android bundle. */
 (() => {
   'use strict';
   const config = window.JournalSyncConfig;
-  if (!config || window.Capacitor?.getPlatform() === 'ios') return;
+  const AuthClient = window.supabase?.AuthClient;
+  if (!config || !AuthClient || window.Capacitor?.getPlatform() === 'ios') return;
+  const authUrl = config.url + '/auth/v1';
   const sessionKey = 'xinqing.sync.session.v1';
   const native = window.Capacitor?.getPlatform() === 'android'
     ? window.Capacitor.registerPlugin('JournalSession') : null;
-  let session = null;
-  let refreshing;
 
   async function remember(value) {
-    const stored = value ? JSON.stringify(value) : null;
+    const stored = value ? JSON.stringify({ ...value, project: config.url }) : null;
     if (native) {
       if (stored) await native.write({ value: stored });
       else await native.clear();
@@ -19,17 +19,72 @@
     } else {
       sessionStorage.removeItem(sessionKey);
     }
-    session = value;
     return value?.user || null;
   }
 
-  async function restore() {
+  async function readSession() {
     const raw = native ? (await native.read()).value : sessionStorage.getItem(sessionKey);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (saved.user?.id && saved.project === config.url) session = saved;
+    const saved = raw ? JSON.parse(raw) : null;
+    return saved?.user?.id && saved.project === config.url ? saved : null;
+  }
+
+  // Reuse the existing per-tab and encrypted Android stores for SDK sessions.
+  const storage = {
+    async getItem(key) {
+      if (key !== sessionKey) return null;
+      const saved = await readSession();
+      return saved ? JSON.stringify(saved) : null;
+    },
+    async setItem(key, value) {
+      if (key === sessionKey) await remember(JSON.parse(value));
+    },
+    async removeItem(key) {
+      if (key === sessionKey) await remember(null);
     }
-    return session?.user || null;
+  };
+
+  async function authFetch(input, options) {
+    const controller = new AbortController();
+    const timeout = typeof input === 'string' && input.startsWith(authUrl + '/logout?') ? 5000 : 30000;
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      return await fetch(input, { ...options, signal: controller.signal, cache: 'no-store' });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const authOptions = {
+    url: authUrl,
+    headers: { apikey: config.key },
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    skipAutoInitialize: true,
+    persistSession: false,
+    fetch: authFetch
+  };
+  const auth = new AuthClient({ ...authOptions, storageKey: sessionKey, persistSession: true, storage });
+  const verification = new AuthClient({ ...authOptions, storageKey: sessionKey + '.verification' });
+  let recoveryRetryAfter = '';
+  const recovery = new AuthClient({
+    ...authOptions,
+    storageKey: sessionKey + '.recovery',
+    fetch: async (input, options) => {
+      const response = await authFetch(input, options);
+      if (input === authUrl + '/recover') recoveryRetryAfter = response.headers.get('Retry-After') || '';
+      return response;
+    }
+  });
+
+  async function authResult(result) {
+    const { data, error } = await result;
+    if (error) throw error;
+    return data;
+  }
+
+  async function restore() {
+    // Select the local diary offline without triggering a remote token refresh.
+    return (await readSession())?.user || null;
   }
 
   async function request(path, { method = 'POST', token, json, body, binary = false, timeout = 30000 } = {}) {
@@ -51,14 +106,6 @@
         const error = new Error('云端请求未完成。');
         error.status = response.status;
         error.code = result?.code || result?.error_code || result?.error;
-        if (path === '/auth/v1/recover' && response.status === 429) {
-          const retryAfter = response.headers.get('Retry-After') || '';
-          error.retryAfter = /^\d+$/.test(retryAfter) ? Number(retryAfter)
-            : Math.max(0, Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000)) || 0;
-          const detail = result?.msg || result?.message || '';
-          const wait = /you can only request this after (\d+) seconds?/i.exec(detail);
-          error.emailWait = wait ? Number(wait[1]) : 0;
-        }
         throw error;
       }
       return result;
@@ -67,41 +114,29 @@
     }
   }
 
-  async function saveSession(result) {
-    if (!result?.access_token || !result.refresh_token || !result.user?.id) {
+  async function saveSession(session) {
+    if (!session?.access_token || !session.refresh_token || !session.user?.id) {
       throw new Error('登录会话无效。');
     }
-    const expiresAt = result.expires_at || Math.floor(Date.now() / 1000) + Number(result.expires_in || 0);
-    return remember({ ...result, project: config.url, expires_at: expiresAt });
+    return remember(session);
   }
 
   async function authorize() {
-    if (!session) throw new Error('请先登录。');
-    if (session.expires_at > Date.now() / 1000 + 30) return session.access_token;
-    const previous = session;
-    refreshing ||= (async () => {
-      try {
-        const result = await request('/auth/v1/token?grant_type=refresh_token', {
-          json: { refresh_token: previous.refresh_token }
-        });
-        if (session !== previous) throw new Error('登录会话已切换。');
-        await saveSession(result);
-        return result.access_token;
-      } catch (error) {
-        if ([400, 401, 403].includes(error.status)) error.reauthenticate = true;
-        throw error;
-      }
-    })().finally(() => { refreshing = null; });
-    return refreshing;
+    const { data, error } = await auth.getSession();
+    if (data.session?.access_token) return data.session.access_token;
+    const failure = error || new Error('请先登录。');
+    if (!error || [400, 401, 403].includes(error.status)) failure.reauthenticate = true;
+    throw failure;
   }
 
   async function sendSignInEmail(email, createUser = true) {
-    await request('/auth/v1/otp', { json: { email, create_user: createUser } });
+    await authResult(verification.signInWithOtp({ email, options: { shouldCreateUser: createUser } }));
   }
 
   async function signUp(email, password) {
-    const result = await request('/auth/v1/signup', { json: { email, password } });
-    if (result?.access_token) {
+    const { session } = await authResult(verification.signUp({ email, password }));
+    if (session) {
+      await verification.signOut({ scope: 'local' });
       const error = new Error('邮箱确认尚未启用。');
       error.code = 'email_confirmation_disabled';
       throw error;
@@ -109,17 +144,26 @@
   }
 
   async function signIn(email, password, owner) {
-    const result = await request('/auth/v1/token?grant_type=password', { json: { email, password } });
+    const result = await authResult(verification.signInWithPassword({ email, password }));
     checkIdentity(result, email, owner);
-    return saveSession(result);
+    return saveSession(result.session);
   }
 
   async function resendSignUp(email) {
-    await request('/auth/v1/resend', { json: { email, type: 'signup' } });
+    await authResult(verification.resend({ email, type: 'signup' }));
   }
 
   async function requestPasswordReset(email) {
-    await request('/auth/v1/recover', { json: { email } });
+    recoveryRetryAfter = '';
+    const { error } = await recovery.resetPasswordForEmail(email);
+    if (!error) return;
+    if (error.status === 429) {
+      const wait = /you can only request this after (\d+) seconds?/i.exec(error.message);
+      error.emailWait = wait ? Number(wait[1]) : 0;
+      error.retryAfter = /^\d+$/.test(recoveryRetryAfter) ? Number(recoveryRetryAfter)
+        : Math.max(0, Math.ceil((Date.parse(recoveryRetryAfter) - Date.now()) / 1000)) || 0;
+    }
+    throw error;
   }
 
   function verificationPayload(email, value, kind) {
@@ -150,23 +194,23 @@
   }
 
   async function verify(email, value, owner, kind = 'email') {
-    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value, kind) });
+    const result = await authResult(verification.verifyOtp(verificationPayload(email, value, kind)));
     checkIdentity(result, email, owner);
-    return saveSession(result);
+    return saveSession(result.session);
   }
 
   async function resetPassword(email, value, password, owner) {
-    const result = await request('/auth/v1/verify', { json: verificationPayload(email, value, 'recovery') });
-    checkIdentity(result, email, owner);
-    const token = result.access_token;
-    if (!token) throw new Error('密码重置验证未完成。');
+    const result = await authResult(recovery.verifyOtp(verificationPayload(email, value, 'recovery')));
+    let verified = false;
     try {
-      await request('/auth/v1/user', { method: 'PUT', token, json: { password } });
+      checkIdentity(result, email, owner);
+      verified = true;
+      await authResult(recovery.updateUser({ password }));
     } catch (error) {
-      error.recoveryVerified = true;
+      error.recoveryVerified = verified;
       throw error;
     } finally {
-      request('/auth/v1/logout?scope=local', { token, timeout: 5000 }).catch(() => {});
+      await recovery.signOut({ scope: 'local' }).catch(() => {});
     }
   }
 
@@ -202,9 +246,9 @@
   }
 
   async function signOut() {
-    const token = session?.access_token;
+    const token = (await readSession())?.access_token;
     await remember(null);
-    if (token) request('/auth/v1/logout?scope=local', { token, timeout: 5000 }).catch(() => {});
+    if (token) auth.admin.signOut(token, 'local').catch(() => {});
   }
 
   window.JournalSyncAPI = {

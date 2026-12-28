@@ -27,7 +27,10 @@ async function body(request) {
 }
 
 function json(response, value, status = 200) {
-  response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'X-Supabase-Api-Version': '2024-01-01'
+  }).end(JSON.stringify(value));
 }
 
 function getAccount(email) {
@@ -47,6 +50,18 @@ async function handler(request, response) {
   if (name === '/sync-config.js') {
     return response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(
       'window.JournalSyncConfig = ' + JSON.stringify({ url: origin, key: 'sb_publishable_browser_test' }));
+  }
+  if (name === '/assets/capacitor-core.js' && request.headers['x-test-platform'] === 'android') {
+    return response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(`
+      window.Capacitor = {
+        getPlatform: () => 'android',
+        isNativePlatform: () => true,
+        registerPlugin: name => name === 'JournalSession' ? {
+          read: async () => ({ value: sessionStorage.getItem('test.android.vault') }),
+          write: async ({ value }) => sessionStorage.setItem('test.android.vault', value),
+          clear: async () => sessionStorage.removeItem('test.android.vault')
+        } : { addListener: async () => {} }
+      };`);
   }
   if (name === '/auth/v1/signup') {
     const { email, password } = JSON.parse(await body(request));
@@ -210,6 +225,7 @@ async function page(browser, mobile = false) {
   };
   if (mobile) await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Network.enable');
+  if (mobile) await send('Network.setExtraHTTPHeaders', { headers: { 'X-Test-Platform': 'android' } });
   await send('Page.navigate', { url: origin + '/#album' });
   const wait = (condition, label) => until(() => evaluate(condition), label);
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -353,6 +369,7 @@ async function main() {
     const network = offline => ({ offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     statusUnavailable = true;
     await register(phone, 'owner@example.test');
+    assert(await phone.evaluate("sessionStorage.getItem('test.android.vault') !== null && sessionStorage.getItem('xinqing.sync.session.v1') === null"));
     await phone.wait("document.querySelector('#album-sync-status').textContent.startsWith('同步失败')", 'automatic sync after sign-in');
     await phone.send('Network.emulateNetworkConditions', network(true));
     await write(phone, '手机照片日记', true);
@@ -444,11 +461,13 @@ async function main() {
     await pc.evaluate(`(() => {
       const key = 'xinqing.sync.session.v1';
       const session = JSON.parse(sessionStorage.getItem(key));
-      sessionStorage.setItem(key, JSON.stringify({ ...session, expires_at: 0 }));
+      sessionStorage.setItem(key, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+      window.beforeSyncReload = true;
     })()`);
     await pc.send('Page.reload');
-    await pc.wait("document.querySelector('#journal-sync-button')?.hidden === false", 'restored session');
+    await pc.wait("!window.beforeSyncReload && window.JournalStore && document.querySelector('#journal-sync-button')?.hidden === false", 'restored session');
     await waitRecord(pc, '清空后的新日记');
+    await until(() => refreshCount > 0, 'SDK refreshes expired session');
     assert.equal(refreshCount, 1, 'expired access token refreshed automatically');
 
     await pc.click('#journal-sync-button');

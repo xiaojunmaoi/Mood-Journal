@@ -16,7 +16,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         required.append("assets/public/" + name)
     if sync_preview:
         required.extend("assets/public/" + name for name in (
-            "sync-config.js", "sync-api.js", "sync-store.js", "journal-sync.js"
+            "sync-config.js", "assets/supabase-auth.js", "sync-api.js", "sync-store.js", "journal-sync.js"
         ))
     for photo in ("lake", "cafe", "sunset"):
         required.append(f"assets/public/assets/journal-demo-{photo}.webp")
