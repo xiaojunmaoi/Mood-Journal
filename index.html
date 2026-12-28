@@ -216,8 +216,17 @@
                 </div>
                 <p id="sync-password-help" class="fine-print" hidden>至少 8 个字符。</p>
               </div>
+              <div id="sync-recovery-fields" class="sync-field" hidden>
+                <label for="sync-recovery-code">邮箱验证码</label>
+                <div class="sync-recovery-control">
+                  <input id="sync-recovery-code" autocomplete="one-time-code" maxlength="2048" aria-describedby="sync-recovery-code-help" spellcheck="false" autocapitalize="off" disabled>
+                  <button type="button" id="sync-recovery-send" class="button outline" data-sync-action>发送验证码</button>
+                </div>
+                <p id="sync-recovery-code-help" class="fine-print"></p>
+                <p id="sync-recovery-wait" class="fine-print" role="timer" hidden></p>
+              </div>
               <button type="submit" id="sync-email-submit" class="button primary" data-sync-action>登录</button>
-              <button type="submit" id="sync-use-recovery-mail" class="button outline" data-sync-action hidden>已有邮件，继续验证</button>
+              <button type="button" id="sync-use-recovery-mail" class="text-button" data-sync-action hidden>已有邮件，继续验证</button>
             </form>
             <form id="sync-code-form" class="sync-form" hidden>
               <label for="sync-code">邮箱验证码</label>
@@ -228,7 +237,6 @@
             <button type="button" id="sync-create-account" class="button outline" data-sync-action>创建账号</button>
             <button type="button" id="sync-back-login" class="text-button" data-sync-action hidden>返回登录</button>
             <button type="button" id="sync-resend" class="text-button" data-sync-action hidden>重新发送</button>
-            <p id="sync-recovery-wait" class="fine-print" role="timer" hidden></p>
           </div>
           <div id="sync-session" hidden>
             <p id="sync-account-email"></p>

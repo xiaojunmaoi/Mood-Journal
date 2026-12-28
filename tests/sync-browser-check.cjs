@@ -222,9 +222,18 @@ async function page(browser, mobile = false) {
   return { send, evaluate, wait, click };
 }
 
-function submitEmail(page, email, password = '') {
+function fillCredentials(page, email, password = '') {
   return page.evaluate(`document.querySelector('#sync-email').value = ${JSON.stringify(email)};
-    document.querySelector('#sync-password').value = ${JSON.stringify(password)};
+    document.querySelector('#sync-password').value = ${JSON.stringify(password)}`);
+}
+
+async function submitEmail(page, email, password) {
+  await fillCredentials(page, email, password);
+  await page.evaluate("document.querySelector('#sync-email-form').requestSubmit()");
+}
+
+function submitRecoveryProof(page, proof) {
+  return page.evaluate(`document.querySelector('#sync-recovery-code').value = ${JSON.stringify(proof)};
     document.querySelector('#sync-email-form').requestSubmit()`);
 }
 
@@ -240,44 +249,50 @@ async function register(page, email, proof = '123456') {
 
 async function recover(page, email, proof = '123456') {
   await page.click('#sync-forgot');
-  assert(await page.evaluate("!document.querySelector('#sync-password-row').hidden && document.querySelector('#sync-password-label').textContent === '新密码' && document.querySelector('#sync-code-form').hidden"));
-  await submitEmail(page, email);
+  assert(await page.evaluate(`(() => {
+    const code = document.querySelector('#sync-recovery-code');
+    const send = document.querySelector('#sync-recovery-send');
+    const reset = document.querySelector('#sync-email-submit');
+    return code.getBoundingClientRect().width > 0 && code.disabled && reset.disabled &&
+      code.getBoundingClientRect().right < send.getBoundingClientRect().left &&
+      send.getBoundingClientRect().bottom < reset.getBoundingClientRect().top;
+  })()`));
+  await fillCredentials(page, email);
+  await page.click('#sync-recovery-send');
   assert.equal(getAccount(email).challenge, null);
-  await submitEmail(page, email, newPassword);
-  await page.wait("document.querySelector('#sync-email-form').hidden && !document.querySelector('#sync-code-form').hidden", 'password recovery verification form');
-  assert(await page.evaluate("document.querySelector('#sync-password').value === ''"));
-  assert(await page.evaluate("document.querySelector('#sync-resend').disabled && !document.querySelector('#sync-recovery-wait').hidden && !document.querySelector('#sync-code-submit').disabled"));
-  const submitReset = code => page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(code)};
-    document.querySelector('#sync-code-form').requestSubmit()`);
-  await submitReset('000000');
+  await fillCredentials(page, email, newPassword);
+  await page.click('#sync-recovery-send');
+  await page.wait("!document.querySelector('#sync-recovery-code').disabled && !document.querySelector('#sync-email-submit').disabled", 'password recovery verification form');
+  assert(await page.evaluate("document.activeElement.id === 'sync-recovery-code' && document.querySelector('#sync-password').type === 'password' && document.querySelector('#sync-recovery-send').disabled && !document.querySelector('#sync-recovery-wait').hidden"));
+  await submitRecoveryProof(page, '000000');
   await page.wait("document.querySelector('#sync-status').textContent.includes('核对验证码')", 'invalid recovery code rejected');
   assert.equal(getAccount(email).password, originalPassword);
-  await submitReset(proof);
+  await submitRecoveryProof(page, proof);
   await page.wait("document.querySelector('#sync-status').textContent.includes('密码已重置')", 'password changed');
   assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
 }
 
 async function recoverWithExistingMail(page, email, proof) {
   await page.click('#sync-forgot');
+  await fillCredentials(page, email, newPassword);
   recoveryLimit = 'For security purposes, you can only request this after 2 seconds.';
-  await submitEmail(page, email, newPassword);
-  await page.wait("document.querySelector('#sync-email-submit').disabled && document.querySelector('#sync-status').textContent.includes('距离上次发送')", 'mail interval distinguished from quota');
-  await page.wait("!document.querySelector('#sync-email-submit').disabled && document.querySelector('#sync-recovery-wait').hidden", 'send button enabled after countdown');
+  await page.click('#sync-recovery-send');
+  await page.wait("document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-status').textContent.includes('距离上次发送')", 'mail interval distinguished from quota');
+  await page.wait("!document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-recovery-wait').hidden", 'send button enabled after countdown');
 
   recoveryLimit = 'email rate limit exceeded';
-  await submitEmail(page, email, newPassword);
-  await page.wait("document.querySelector('#sync-email-submit').disabled && document.querySelector('#sync-status').textContent.includes('额度已用完')", 'project mail quota');
+  await page.click('#sync-recovery-send');
+  await page.wait("document.querySelector('#sync-recovery-send').disabled && document.querySelector('#sync-status').textContent.includes('额度已用完')", 'project mail quota');
   const requests = recoveryRequests;
-  await submitEmail(page, email, newPassword);
+  await page.click('#sync-recovery-send');
   assert.equal(recoveryRequests, requests, 'a duplicate submission cannot send mail during cooldown');
-  assert(await page.evaluate("document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-use-recovery-mail').disabled"));
+  assert(await page.evaluate("document.querySelector('#sync-recovery-code').disabled && !document.querySelector('#sync-use-recovery-mail').disabled"));
 
   getAccount(email).challenge = 'recovery';
   await page.click('#sync-use-recovery-mail');
-  await page.wait("!document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-code-submit').disabled", 'use existing recovery email');
+  await page.wait("!document.querySelector('#sync-recovery-code').disabled && !document.querySelector('#sync-email-submit').disabled", 'use existing recovery email');
   assert.equal(recoveryRequests, requests, 'using existing mail does not request another email');
-  await page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(proof)};
-    document.querySelector('#sync-code-form').requestSubmit()`);
+  await submitRecoveryProof(page, proof);
   await page.wait("document.querySelector('#sync-status').textContent.includes('密码已重置')", 'existing recovery mail changes password');
   assert.equal(getAccount(email).password, newPassword);
   assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
@@ -447,6 +462,7 @@ async function main() {
     await pc.wait("!document.querySelector('#page-account').hidden", 'other account logout page');
     await pc.click('#sync-sign-out');
     await pc.wait("!document.querySelector('#sync-auth').hidden", 'other account logout');
+    await pc.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await recoverWithExistingMail(pc, 'other@example.test', origin + '/auth/v1/verify?token=' + linkHash + '&type=recovery');
     console.log('Passed: standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery, cloud reset and account isolation.');
   } finally {

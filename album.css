@@ -221,6 +221,26 @@ body[data-account-view=session] .account-brand {
   padding-inline-end: 48px;
 }
 
+.sync-recovery-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.sync-recovery-control #sync-recovery-send {
+  padding-inline: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+#sync-recovery-code:disabled {
+  background: var(--paper);
+}
+
+#sync-use-recovery-mail {
+  justify-self: start;
+}
+
 .sync-password-control .text-button {
   position: absolute;
   inset: 2px 2px 2px auto;
