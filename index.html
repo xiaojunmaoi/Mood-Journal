@@ -207,7 +207,7 @@
               <input id="sync-email" type="email" required autocomplete="email" maxlength="254">
               <div id="sync-password-row" class="sync-field">
                 <div class="sync-field-label">
-                  <label for="sync-password">密码</label>
+                  <label for="sync-password" id="sync-password-label">密码</label>
                   <button type="button" id="sync-forgot" class="text-button" data-sync-action>忘记密码？</button>
                 </div>
                 <div class="sync-password-control">
@@ -222,11 +222,6 @@
               <label for="sync-code">邮箱验证码</label>
               <input id="sync-code" autocomplete="one-time-code" maxlength="2048" required aria-describedby="sync-code-help" spellcheck="false" autocapitalize="off">
               <span id="sync-code-help" class="fine-print">如果邮件里是验证链接，也可以复制原始链接并粘贴到这里。</span>
-              <div id="sync-new-password-row" class="sync-field" hidden>
-                <label for="sync-new-password">新密码</label>
-                <input id="sync-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="sync-new-password-help">
-                <p id="sync-new-password-help" class="fine-print">至少 8 个字符。</p>
-              </div>
               <button type="submit" id="sync-code-submit" class="button primary" data-sync-action>验证邮箱</button>
             </form>
             <button type="button" id="sync-create-account" class="button outline" data-sync-action>创建账号</button>

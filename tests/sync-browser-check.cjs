@@ -70,7 +70,7 @@ async function handler(request, response) {
   }
   if (name === '/auth/v1/verify') {
     const proof = JSON.parse(await body(request));
-    const email = proof.token_hash === linkHash && proof.type === 'signup' ? 'other@example.test' : proof.email;
+    const email = proof.token_hash === linkHash ? 'other@example.test' : proof.email;
     const account = accounts.get(email);
     if (!account?.challenge || (proof.token !== '123456' && proof.token_hash !== linkHash)) return json(response, {}, 400);
     const recovering = account.challenge === 'recovery';
@@ -232,17 +232,20 @@ async function register(page, email, proof = '123456') {
   await page.wait("!document.querySelector('#page-album').hidden", 'verified account opens journal');
 }
 
-async function recover(page, email) {
+async function recover(page, email, proof = '123456') {
   await page.click('#sync-forgot');
+  assert(await page.evaluate("!document.querySelector('#sync-password-row').hidden && document.querySelector('#sync-password-label').textContent === '新密码' && document.querySelector('#sync-code-form').hidden"));
   await submitEmail(page, email);
-  await page.wait("!document.querySelector('#sync-new-password-row').hidden && !document.querySelector('#sync-code-form').hidden", 'password recovery form');
+  assert.equal(getAccount(email).challenge, null);
+  await submitEmail(page, email, newPassword);
+  await page.wait("document.querySelector('#sync-email-form').hidden && !document.querySelector('#sync-code-form').hidden", 'password recovery verification form');
+  assert(await page.evaluate("document.querySelector('#sync-password').value === ''"));
   const submitReset = code => page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(code)};
-    document.querySelector('#sync-new-password').value = ${JSON.stringify(newPassword)};
     document.querySelector('#sync-code-form').requestSubmit()`);
   await submitReset('000000');
   await page.wait("document.querySelector('#sync-status').textContent.includes('核对验证码')", 'invalid recovery code rejected');
   assert.equal(getAccount(email).password, originalPassword);
-  await submitReset('123456');
+  await submitReset(proof);
   await page.wait("document.querySelector('#sync-status').textContent.includes('密码已重置')", 'password changed');
   assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
 }
@@ -407,6 +410,11 @@ async function main() {
     await register(pc, 'other@example.test', origin + linkPath);
     await pc.wait("document.querySelector('#album-sync-status').textContent === '已同步'", 'other account sync');
     assert.equal(await pc.evaluate('JournalStore.list().then(rows => rows.length)'), 0);
+    await pc.click('#journal-sync-button');
+    await pc.wait("!document.querySelector('#page-account').hidden", 'other account logout page');
+    await pc.click('#sync-sign-out');
+    await pc.wait("!document.querySelector('#sync-auth').hidden", 'other account logout');
+    await recover(pc, 'other@example.test', origin + '/auth/v1/verify?token=' + linkHash + '&type=recovery');
     console.log('Passed: standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery, cloud reset and account isolation.');
   } finally {
     browser?.close();

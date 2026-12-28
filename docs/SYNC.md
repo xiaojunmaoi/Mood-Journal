@@ -5,9 +5,31 @@ Web 与 Android 构建使用同一个 Supabase 项目。没有同步配置时，
 ## 配置内测环境
 
 1. 在 Supabase 内测项目应用 [数据库迁移](../supabase/migrations/202612030001_journal_sync.sql)。数据库按登录用户隔离日记，照片桶为私有。执行 [数据库回归](../supabase/tests/journal_sync.sql) 校验权限和同步协议。
-2. 启用 Supabase 的邮箱和密码登录，并开启邮箱确认。在 Auth 的 URL Configuration 中，将 Site URL 设置为公开访问的网页地址，供邮箱确认后返回。配置自定义 SMTP 后，把注册确认和密码重置模板改为发送 `{{ .Token }}` 验证码，供外部用户注册和找回密码。使用默认邮件服务内测时，项目团队成员也可以在相应验证框粘贴邮件中的原始链接。已有邮箱账号可通过「忘记密码」设置密码。
+2. 启用 Supabase 的邮箱和密码登录，并开启邮箱确认。在 Auth 的 URL Configuration 中，将 Site URL 设置为公开访问的网页地址，供邮箱确认后返回。接入自定义 SMTP 后，在 Auth 的 Email Templates 中设置下方中文验证码模板。使用默认邮件服务内测时，项目团队成员也可以在相应验证框粘贴邮件中的原始链接。
 3. 使用 Supabase CLI 部署 `supabase functions deploy journal-account --no-verify-jwt --project-ref <project-ref>`。该函数通过 Auth 服务校验访问令牌并核对近期邮箱验证时间。函数使用平台注入的服务端密钥。
 4. 将 `.env.example` 复制为 `.env`，填入项目 URL 和 `sb_publishable_…` 公开密钥。Vercel 的 Preview 和 Production 环境也需要配置这两个变量，保存后重新部署。GitHub Actions 的 Android 同步包使用同名仓库变量。管理密钥仅供服务端使用。
+
+## 中文验证码邮件
+
+找回密码时，先在网页填邮箱和新密码，再在原页面输入验证码。密码重置后，用户需要用新密码登录。
+
+在 **Reset password** 中将主题设为「心晴密码重置验证码」，并保存以下正文。
+
+```html
+<h2>重置心晴密码</h2>
+<p>请回到心晴的找回密码页面，输入以下验证码。</p>
+<p style="font-size: 24px; letter-spacing: 4px;"><strong>{{ .Token }}</strong></p>
+<p>验证码仅可使用一次，请勿分享。如果你没有申请重置密码，可以忽略这封邮件。</p>
+```
+
+在 **Confirm sign up** 中将主题设为「心晴注册验证码」，并保存以下正文。
+
+```html
+<h2>验证心晴注册邮箱</h2>
+<p>请回到心晴的注册页面，输入以下验证码以完成注册。</p>
+<p style="font-size: 24px; letter-spacing: 4px;"><strong>{{ .Token }}</strong></p>
+<p>验证码仅可使用一次，请勿分享。如果你没有注册心晴，可以忽略这封邮件。</p>
+```
 
 ## 构建
 

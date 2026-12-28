@@ -15,12 +15,12 @@
     const passwordInput = byId('sync-password');
     const passwordToggle = byId('sync-password-toggle');
     const codeInput = byId('sync-code');
-    const newPasswordInput = byId('sync-new-password');
     const status = byId('sync-status');
     const albumStatus = byId('album-sync-status');
     const privacyNote = byId('sync-privacy-note');
     let user, account, running, timer, requested = false;
     let busy = false, sentTo, action, authMode = 'login', requiresLogin = false, guestCount = 0;
+    let recoveryPassword = '';
 
     function message(text) {
       status.textContent = text;
@@ -36,20 +36,23 @@
       const verifying = !signedIn || Boolean(action);
       const signingUp = authMode === 'signup';
       const recovering = authMode === 'recovery';
-      const passwordForm = !action && !recovering;
+      const settingPassword = signingUp || recovering;
       document.body.dataset.accountView = verifying ? 'auth' : 'session';
       accountLink.textContent = signedIn ? '账号' : '登录';
       byId('sync-title').textContent = action ? '确认账号操作' : signedIn ? '账号'
-        : { login: '登录', signup: '创建账号', recovery: '找回密码' }[authMode];
+        : { login: '登录', signup: '创建账号', recovery: sentTo ? '验证并重置密码' : '找回密码' }[authMode];
       byId('sync-auth').hidden = !verifying;
       byId('sync-email-form').hidden = Boolean(sentTo);
-      byId('sync-password-row').hidden = !passwordForm;
-      byId('sync-password-help').hidden = !signingUp;
-      byId('sync-forgot').hidden = signingUp;
+      byId('sync-password-row').hidden = Boolean(action);
+      byId('sync-password-label').textContent = recovering ? '新密码' : '密码';
+      byId('sync-password-help').hidden = !settingPassword;
+      byId('sync-forgot').hidden = settingPassword;
       byId('sync-email-submit').textContent = action ? '发送验证邮件' : recovering ? '发送验证码'
         : signingUp ? '创建账号' : '登录';
       byId('sync-code-form').hidden = !verifying || !sentTo;
-      byId('sync-new-password-row').hidden = !recovering;
+      byId('sync-code-help').textContent = recovering
+        ? '输入邮件中的验证码。如果邮件只有重置链接，请复制链接地址并粘贴到这里。'
+        : '如果邮件里是验证链接，也可以复制原始链接并粘贴到这里。';
       byId('sync-code-submit').textContent = recovering ? '重置密码' : '验证邮箱';
       byId('sync-create-account').hidden = Boolean(user || sentTo || action || authMode !== 'login');
       byId('sync-back-login').hidden = Boolean(action || authMode === 'login');
@@ -61,10 +64,9 @@
       byId('sync-return').hidden = verifying;
       byId('sync-cancel').hidden = !action;
       emailInput.readOnly = Boolean(user);
-      passwordInput.required = passwordForm;
-      passwordInput.minLength = signingUp ? 8 : 0;
-      passwordInput.autocomplete = signingUp ? 'new-password' : 'current-password';
-      newPasswordInput.required = recovering;
+      passwordInput.required = !action;
+      passwordInput.minLength = settingPassword ? 8 : 0;
+      passwordInput.autocomplete = settingPassword ? 'new-password' : 'current-password';
       panel.querySelectorAll('button[data-sync-action]').forEach(button => { button.disabled = busy; });
     }
 
@@ -223,10 +225,10 @@
       sentTo = null;
       action = null;
       authMode = 'login';
+      recoveryPassword = '';
       codeInput.value = '';
       passwordInput.value = '';
       setPasswordVisibility(false);
-      newPasswordInput.value = '';
     }
 
     function setPasswordVisibility(visible) {
@@ -284,7 +286,7 @@
     function showVerification(email) {
       sentTo = email;
       codeInput.value = '';
-      const instruction = authMode === 'recovery' ? '如果邮箱已注册，请查收密码重置邮件。' : '请查收邮箱验证邮件。';
+      const instruction = authMode === 'recovery' ? '如果邮箱已注册，请查收重置邮件，并回到本页完成验证。' : '请查收邮箱验证邮件。';
       message(instruction);
       render();
       codeInput.focus();
@@ -300,8 +302,10 @@
       const loggedIn = await perform(async () => {
         if (action) await api.sendSignInEmail(email, false);
         else if (authMode === 'signup') await api.signUp(email, password);
-        else if (authMode === 'recovery') await api.requestPasswordReset(email);
-        else return signedIn(await api.signIn(email, password, user?.id));
+        else if (authMode === 'recovery') {
+          await api.requestPasswordReset(email);
+          recoveryPassword = password;
+        } else return signedIn(await api.signIn(email, password, user?.id));
         showVerification(email);
       }, error => {
         if (action || authMode !== 'login' || error.status === 429) return sendError(error);
@@ -323,7 +327,6 @@
       event.preventDefault();
       if (!sentTo) return;
       const proof = codeInput.value.trim();
-      const newPassword = newPasswordInput.value;
       const loggedIn = await perform(async () => {
         if (action) {
           user = await api.verify(sentTo, proof, user.id);
@@ -345,18 +348,24 @@
             }
           });
         } else if (authMode === 'recovery') {
-          await api.resetPassword(sentTo, proof, newPassword, user?.id);
+          await api.resetPassword(sentTo, proof, recoveryPassword, user?.id);
           message('密码已重置，请用新密码登录。');
         } else {
           return signedIn(await api.verify(sentTo, proof, undefined, 'signup'));
         }
         resetVerification();
       }, error => {
+        if (error.recoveryVerified) {
+          resetVerification();
+          authMode = 'recovery';
+          return error.code === 'weak_password' || error.code === 'same_password'
+            ? '请填写符合要求且与旧密码不同的新密码，再发送验证码。'
+            : '暂时无法确认新密码是否已保存。请尝试用新密码登录，或重新发送验证码。';
+        }
         if (error.code === 'cleanup_incomplete') return '清理尚未完成，请重新验证邮箱并重试。';
         if (error.code === 'weak_password' || error.status === 429) return sendError(error);
         return '操作未完成，请核对验证码，或重新发送验证邮件后再试。';
       });
-      newPasswordInput.value = '';
       if (loggedIn) goto('album');
     });
 

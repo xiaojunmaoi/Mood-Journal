@@ -154,6 +154,9 @@
     if (!token) throw new Error('密码重置验证未完成。');
     try {
       await request('/auth/v1/user', { method: 'PUT', token, json: { password } });
+    } catch (error) {
+      error.recoveryVerified = true;
+      throw error;
     } finally {
       request('/auth/v1/logout?scope=local', { token, timeout: 5000 }).catch(() => {});
     }
