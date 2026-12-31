@@ -146,6 +146,7 @@
     if (album && !await album.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     if (shop && !await shop.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     $('#save-success').hidden = true;
+    if (page === 'today' && next !== 'today') care.stopFocus();
     page = next;
     const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next;
     const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['editor', 'entry'].includes(surface) ? 'album' : surface;
@@ -196,6 +197,7 @@
 
   function cleanupActivity() {
     clearInterval(activityTimer); activityTimer = null;
+    care.stopFocus();
     care.stopSound();
   }
   function control(text, className, handler) { const button = el('button', `button ${className}`, text); button.type = 'button'; button.addEventListener('click', handler); return button; }

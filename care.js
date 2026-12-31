@@ -17,9 +17,135 @@
   const button = (text, className, click) => { const n = make('button', className, text); n.type = 'button'; n.addEventListener('click', click); return n; };
   const clock = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
+  const focusModes = {
+    focus: { name: '专注', minutes: 25, sound: 'rain' },
+    relax: { name: '放松', minutes: 10, sound: 'forest' },
+    sleep: { name: '助眠', minutes: 30, sound: 'ocean' }
+  };
+
+  function createFocusPlayer(root, getVolume) {
+    const modeButtons = [...root.querySelectorAll('[data-focus-mode]')];
+    const toggle = root.querySelector('.focus-play');
+    const playIcon = toggle.querySelector('img');
+    const clockDisplay = root.querySelector('.focus-time');
+    const status = root.querySelector('.focus-status');
+    const picker = root.querySelector('.focus-pick');
+    const soundName = root.querySelector('.focus-sound-name');
+    const soundIcon = root.querySelector('.focus-sound-icon');
+    const surface = root.querySelector('.focus-surface');
+    const soundsPanel = root.querySelector('.focus-sounds');
+    const soundGrid = root.querySelector('.focus-sound-grid');
+    const wave = root.querySelector('.focus-wave');
+    let mode = focusModes.focus, sound = mode.sound;
+    let remaining = mode.minutes * 60000;
+    let startedAt = null, ticker = null;
+
+    for (let i = 0; i < 70; i++) {
+      const bar = make('span');
+      bar.style.setProperty('--bar-height', `${16 + Math.abs(Math.cos(i * .19) * Math.sin(i * 1.73)) * 83}%`);
+      bar.style.setProperty('--bar-delay', `${-(i % 9) * .13}s`);
+      wave.append(bar);
+    }
+
+    function showSounds(open, moveFocus = true) {
+      surface.inert = open;
+      soundsPanel.hidden = !open;
+      picker.setAttribute('aria-expanded', String(open));
+      if (moveFocus) (open ? soundButtons.get(sound) : picker).focus({ preventScroll: true });
+    }
+    const soundButtons = new Map(Object.entries(sounds).map(([key, option]) => {
+      const choice = button('', 'focus-sound-option', () => {
+        sound = key;
+        updateChoice();
+        audio.select(key);
+        showSounds(false);
+      });
+      choice.append(icon(option.icon), document.createTextNode(option.name));
+      soundGrid.append(choice);
+      return [key, choice];
+    }));
+
+    function updateChoice() {
+      const { name, icon: glyph } = sounds[sound];
+      soundName.textContent = name;
+      soundIcon.src = `assets/icons/${glyph}.svg`;
+      picker.setAttribute('aria-label', `选择自然声，当前为${name}`);
+      for (const [key, choice] of soundButtons) choice.setAttribute('aria-pressed', String(key === sound));
+    }
+
+    function timeLeft() {
+      return Math.max(0, remaining - (startedAt === null ? 0 : Date.now() - startedAt));
+    }
+    function updateClock() {
+      const left = timeLeft();
+      const label = clock(Math.ceil(left / 1000));
+      if (clockDisplay.textContent !== label) clockDisplay.textContent = label;
+      if (left === 0 && startedAt !== null) audio.dispose();
+    }
+    const audio = new window.NatureAudio({ onChange: playback => {
+      if (playback.state === 'playing') {
+        if (startedAt === null) {
+          startedAt = Date.now();
+          ticker = setInterval(updateClock, 250);
+        }
+      } else if (startedAt !== null) {
+        remaining = timeLeft();
+        startedAt = null;
+        clearInterval(ticker);
+        ticker = null;
+      }
+      const state = playback.state;
+      root.dataset.playing = String(state === 'playing');
+      root.dataset.status = state;
+      playIcon.src = `assets/icons/${playback.wantsPlayback ? 'pause' : 'play'}.svg`;
+      const action = { playing: '暂停', loading: '取消加载', paused: '继续', error: '重试播放' }[state] || '开始';
+      toggle.setAttribute('aria-label', `${action}${mode.name}`);
+      status.textContent = state === 'error' ? '声音加载失败，可重试' :
+        state === 'loading' ? '正在准备声音' : remaining === 0 ? `${mode.name}计时结束` : '';
+      updateClock();
+    }});
+
+    modeButtons.forEach(choice => choice.addEventListener('click', () => {
+      const key = choice.dataset.focusMode;
+      if (root.dataset.mode === key) return;
+      audio.dispose();
+      root.dataset.mode = key;
+      mode = focusModes[key];
+      remaining = mode.minutes * 60000;
+      sound = mode.sound;
+      modeButtons.forEach(control => control.setAttribute('aria-pressed', String(control === choice)));
+      updateChoice();
+      audio.select(sound);
+      updateClock();
+      toggle.setAttribute('aria-label', `开始${mode.name}`);
+      status.textContent = '';
+    }));
+    toggle.addEventListener('click', () => {
+      if (audio.wantsPlayback) {
+        audio.pause();
+      } else {
+        if (!remaining) remaining = mode.minutes * 60000;
+        audio.setVolume(getVolume());
+        audio.play();
+      }
+    });
+    picker.addEventListener('click', () => showSounds(true));
+    root.querySelector('.focus-close').addEventListener('click', () => showSounds(false));
+    soundsPanel.addEventListener('keydown', event => {
+      if (event.key === 'Escape') showSounds(false);
+    });
+    updateChoice();
+
+    return () => {
+      if (audio.wantsPlayback) audio.pause();
+      if (!soundsPanel.hidden) showSounds(false, false);
+    };
+  }
+
   function create({ openActivity }) {
     let selected = 'ocean', active = 2, player = null, session = null, timer = null;
     let volume = .4, timerChoice = 0, pointerStart = null, suppressClick = false;
+    const stopFocus = createFocusPlayer(document.querySelector('#focus-player'), () => volume);
     const viewport = document.querySelector('#care-carousel');
     const stage = document.querySelector('#care-stage');
     const dots = document.querySelector('#care-dots');
@@ -188,7 +314,7 @@
       }, 250);
     }
     select('walk'); selectSound(selected);
-    return { select, openSound, stopSound, playSound: () => player?.play(), selectedSound: () => selected };
+    return { select, openSound, stopSound, stopFocus, playSound: () => player?.play(), selectedSound: () => selected };
   }
   window.CareUI = { create, sounds };
 })();

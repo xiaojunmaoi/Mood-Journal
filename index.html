@@ -84,9 +84,34 @@
               <p class="chart-announcement sr-only" role="status" aria-live="polite"></p>
               <button class="text-button chart-link" type="button" data-goto="album">翻看手帐 <img src="assets/icons/arrow-right.svg" alt="" class="icon small"></button>
             </section>
-            <button class="sound-feature" type="button" data-activity="noise">
-              <span><img src="assets/icons/headphones.svg" class="icon" alt="">听自然声</span>
-            </button>
+            <section class="sound-feature" id="focus-player" data-mode="focus" aria-label="听自然声">
+              <div class="focus-surface">
+                <div class="focus-modes" role="group" aria-label="自然声模式">
+                  <button type="button" data-focus-mode="focus" aria-pressed="true">专注</button>
+                  <button type="button" data-focus-mode="relax" aria-pressed="false">放松</button>
+                  <button type="button" data-focus-mode="sleep" aria-pressed="false">助眠</button>
+                </div>
+                <div class="focus-bottom">
+                  <div class="focus-controls">
+                    <div>
+                      <button type="button" class="focus-pick" aria-controls="focus-sounds" aria-expanded="false" aria-label="选择自然声，当前为细雨">
+                        <img class="focus-sound-icon" src="assets/icons/cloud-rain.svg" alt=""><span class="focus-sound-name">细雨</span><img class="focus-chevron" src="assets/icons/caret-right.svg" alt="">
+                      </button>
+                      <div class="focus-timer"><span class="focus-clock-icon" aria-hidden="true"></span><span class="focus-time" role="timer" aria-label="剩余时间">25:00</span></div>
+                    </div>
+                    <button type="button" class="focus-play" aria-label="开始专注">
+                      <img src="assets/icons/play.svg" alt="">
+                    </button>
+                  </div>
+                  <div class="focus-wave" aria-hidden="true"></div>
+                  <p class="focus-status" role="status"></p>
+                </div>
+              </div>
+              <div class="focus-sounds" id="focus-sounds" hidden>
+                <div class="focus-sounds-heading"><h2>选择自然声</h2><button type="button" class="focus-close" aria-label="关闭声音选择"><img src="assets/icons/x.svg" alt=""></button></div>
+                <div class="focus-sound-grid" role="group" aria-label="自然声音"></div>
+              </div>
+            </section>
         </div>
           <aside class="care-margin" aria-label="今日自我关怀建议">
             <div class="section-heading"><h2>自我关怀</h2><a href="#care" data-goto="care" class="text-button">查看全部</a></div>
