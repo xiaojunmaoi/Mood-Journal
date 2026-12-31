@@ -377,7 +377,7 @@ body[data-surface=account][data-account-view=auth] {
 .login-landscape { display: none; }
 body[data-account-view=auth] .login-landscape {
   --framing: 24% 65%;
-  display: flex; justify-content: space-between; align-items: flex-start;
+  display: flex; align-items: flex-start;
   position: fixed; inset: 0; isolation: isolate;
   padding: calc(24px + env(safe-area-inset-top)) clamp(24px, 4vw, 64px);
   background: url('assets/journal-demo-lake.webp') var(--framing) / cover no-repeat;
@@ -390,12 +390,10 @@ body[data-account-view=auth] .login-landscape {
   content: ""; background: linear-gradient(180deg, #0b2d5066, transparent 34%), linear-gradient(90deg, transparent 38%, #102b3038);
 }
 #landscape-toggle {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  background: #102f4566; color: white; border: 1px solid #ffffff73;
+  display: flex; width: fit-content; margin: 8px 0 -16px; min-height: 44px;
+  font-size: .875rem; color: var(--muted);
 }
-#landscape-toggle:hover { background: #102f45a6; }
-#landscape-toggle:focus-visible { outline-color: white; }
-#landscape-toggle.paused .pause, #landscape-toggle:not(.paused) .play { display: none; }
+#landscape-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
 body[data-surface=account][data-account-view=auth] :is(.app-layout, .notice) { margin-left: 0; }
 body[data-surface=account][data-account-view=auth] main { max-width: 1440px; place-items: center end; padding: clamp(20px, 4.5vw, 72px); }
 .account-page { width: min(100%, 520px); }
@@ -420,10 +418,9 @@ body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0; }
 .sync-form .primary:hover { background: var(--accent-dark); }
 .sync-actions { padding-block: 10px; border-top: 1px solid var(--line); }
 @media (min-width: 741px) and (max-height: 720px) {
-  #landscape-toggle { margin-left: 20px; }
-  body[data-account-view=auth] .login-landscape { justify-content: flex-start; }
   body[data-surface=account][data-account-view=auth] main { padding-block: 12px; }
   body[data-account-view=auth] .account-card { padding-block: 16px; }
+  #landscape-toggle { margin-bottom: 0; }
   .sync-form { margin-top: 6px; }
   .sync-field { margin-top: 4px; }
 }
@@ -524,6 +521,7 @@ body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0; }
     margin-top: -24px; padding: 24px max(6vw, (100vw - 440px) / 2) calc(28px + env(safe-area-inset-bottom));
     border: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -5px 24px #12332414;
   }
+  #landscape-toggle { margin-block: 0 -16px; }
   .sync-form, .sync-field, .sync-form input, .sync-password-control { min-width: 0; }
   .sync-form { font-size: 16px; }
   .sync-form input { scroll-margin-block: 60px 100px; }
@@ -532,5 +530,6 @@ body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0; }
     .sync-form { margin-top: 6px; gap: 5px; }
     .sync-field { margin-top: 5px; gap: 5px; }
     .sync-form .primary { margin-top: 10px; }
+    #landscape-toggle { margin-block-end: -10px; }
   }
 }

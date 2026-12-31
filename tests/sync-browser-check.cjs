@@ -237,7 +237,7 @@ async function page(browser, mobile = false) {
   if (!await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")) {
     await wait("!document.querySelector('.login-landscape canvas').hidden", 'animated login cover');
     await click('#landscape-toggle');
-    assert(await evaluate("document.querySelector('#landscape-toggle').classList.contains('paused')"));
+    assert(await evaluate("document.querySelector('.account-card #landscape-toggle').textContent === '开启风景动效' && !document.querySelector('.login-landscape button')"));
     await click('#landscape-toggle');
   }
   assert(await evaluate("getComputedStyle(document.querySelector('.site-header')).display === 'none' && document.querySelector('#sync-return').hidden"));

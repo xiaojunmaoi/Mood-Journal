@@ -212,8 +212,7 @@
   };
   toggle.addEventListener('click', () => {
     paused = !paused;
-    toggle.classList.toggle('paused', paused);
-    toggle.setAttribute('aria-label', paused ? '播放风景动画' : '暂停风景动画');
+    toggle.textContent = paused ? '开启风景动效' : '关闭风景动效';
     update();
   });
   motion.addEventListener('change', update);
