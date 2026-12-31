@@ -21,6 +21,7 @@
   <script src="sync-store.js" defer></script>
   <script src="journal-store.js" defer></script>
   <script src="journal-sync.js" defer></script>
+  <script src="login-landscape.js" defer></script>
   <script src="photo-codec.js" defer></script>
   <script src="photo-tools.js" defer></script>
   <script src="album.js" defer></script>
@@ -193,9 +194,22 @@
         <article class="reading-paper"><p id="detail-date" class="eyebrow"></p><h1 id="detail-title"></h1><div id="detail-photos" class="detail-photos"></div><p id="detail-note" class="detail-note"></p><div id="detail-mood" class="detail-mood"></div><div id="detail-tags" class="entry-tags"></div></article>
       </section>
       <section id="page-account" class="page account-page" aria-labelledby="sync-title" hidden>
+        <div class="login-landscape">
+          <canvas width="1400" height="933" aria-hidden="true" hidden></canvas>
+          <div class="account-brand"><span class="sunrise" aria-hidden="true"></span>心晴</div>
+          <button type="button" id="landscape-toggle" aria-label="暂停风景动画" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path class="pause" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+              <path class="play" d="M6 3.8v16.4L20 12z"/>
+            </svg>
+          </button>
+        </div>
         <div class="account-card">
-          <div class="account-brand"><span class="sunrise" aria-hidden="true"></span><span>心晴</span></div>
-          <h1 id="sync-title" tabindex="-1">登录</h1>
+          <div class="account-heading">
+            <h1 id="sync-title" tabindex="-1">登录</h1>
+            <button type="button" id="sync-create-account" class="text-button" data-sync-action hidden>创建账号</button>
+            <button type="button" id="sync-back-login" class="text-button" data-sync-action hidden>返回登录</button>
+          </div>
           <p id="sync-status" class="account-status" role="status">账号服务暂不可用。</p>
           <div id="sync-auth" hidden>
             <form id="sync-email-form" class="sync-form">
@@ -230,8 +244,6 @@
               <span id="sync-code-help" class="fine-print">如果邮件里是验证链接，也可以复制原始链接并粘贴到这里。</span>
               <button type="submit" id="sync-code-submit" class="button primary" data-sync-action>验证邮箱</button>
             </form>
-            <button type="button" id="sync-create-account" class="button outline" data-sync-action>创建账号</button>
-            <button type="button" id="sync-back-login" class="text-button" data-sync-action hidden>返回登录</button>
             <button type="button" id="sync-resend" class="text-button" data-sync-action hidden>重新发送</button>
           </div>
           <div id="sync-session" hidden>

@@ -230,6 +230,16 @@ async function page(browser, mobile = false) {
   const wait = (condition, label) => until(() => evaluate(condition), label);
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   await wait("!document.querySelector('#page-account').hidden && !document.querySelector('#sync-auth').hidden", 'login page');
+  if (mobile) {
+    assert(await evaluate("document.querySelector('.account-card').getBoundingClientRect().top >= innerHeight * 0.45"));
+    assert(await evaluate("document.querySelector('#sync-email-submit').getBoundingClientRect().bottom <= innerHeight"));
+  }
+  if (!await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")) {
+    await wait("!document.querySelector('.login-landscape canvas').hidden", 'animated login cover');
+    await click('#landscape-toggle');
+    assert(await evaluate("document.querySelector('#landscape-toggle').classList.contains('paused')"));
+    await click('#landscape-toggle');
+  }
   assert(await evaluate("getComputedStyle(document.querySelector('.site-header')).display === 'none' && document.querySelector('#sync-return').hidden"));
   await click('#sync-password-toggle');
   assert.equal(await evaluate("document.querySelector('#sync-password').type"), 'text');
@@ -261,6 +271,7 @@ async function register(page, email, proof = '123456') {
   await page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(proof)};
     document.querySelector('#sync-code-form').requestSubmit()`);
   await page.wait("location.hash === '#today' && !document.querySelector('#page-today').hidden", 'verified account opens the home page');
+  assert(await page.evaluate("document.querySelector('.login-landscape canvas').hidden"));
 }
 
 async function recover(page, email, proof = '123456') {

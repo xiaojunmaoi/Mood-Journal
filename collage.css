@@ -372,26 +372,61 @@ dialog.photo-viewer, dialog.drink-image-dialog { background: #142b26; color: whi
 
 /* Panoramic account access */
 body[data-surface=account][data-account-view=auth] {
-  background: linear-gradient(90deg, #102b3030 0%, #102b304d 100%), url('assets/journal-demo-lake.webp') center / cover no-repeat;
+  background: #bed6e6;
 }
+.login-landscape { display: none; }
+body[data-account-view=auth] .login-landscape {
+  --framing: 24% 65%;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  position: fixed; inset: 0; isolation: isolate;
+  padding: calc(24px + env(safe-area-inset-top)) clamp(24px, 4vw, 64px);
+  background: url('assets/journal-demo-lake.webp') var(--framing) / cover no-repeat;
+}
+.login-landscape canvas, .login-landscape::after {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+  object-fit: cover; object-position: var(--framing);
+}
+.login-landscape::after {
+  content: ""; background: linear-gradient(180deg, #0b2d5066, transparent 34%), linear-gradient(90deg, transparent 38%, #102b3038);
+}
+#landscape-toggle {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: #102f4566; color: white; border: 1px solid #ffffff73;
+}
+#landscape-toggle:hover { background: #102f45a6; }
+#landscape-toggle:focus-visible { outline-color: white; }
+#landscape-toggle.paused .pause, #landscape-toggle:not(.paused) .play { display: none; }
 body[data-surface=account][data-account-view=auth] :is(.app-layout, .notice) { margin-left: 0; }
 body[data-surface=account][data-account-view=auth] main { max-width: 1440px; place-items: center end; padding: clamp(20px, 4.5vw, 72px); }
 .account-page { width: min(100%, 520px); }
 body[data-account-view=auth] .account-page { width: min(100%, 425px); margin: 0; }
 body[data-account-view=auth] .account-card {
+  position: relative;
   margin: 0; padding: clamp(22px, 3vw, 38px); background: var(--card); color: var(--ink);
   border-radius: var(--card-radius); box-shadow: 0 20px 65px #142d2950;
 }
-.account-brand { justify-content: flex-start; font: 700 24px/1.4 var(--sans); margin-bottom: 22px; }
-body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0 0 8px; }
+.account-brand { color: white; text-shadow: 0 1px 6px #13395088; font: 700 26px/44px var(--sans); gap: 8px; margin: 0; }
+.account-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0; }
+.account-heading :is(#sync-back-login, #sync-create-account) {
+  width: auto; margin: 0; min-height: 44px; font-size: 16px; color: var(--accent); font-weight: 600;
+}
+#sync-create-account::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: 3px; }
 .account-card h1 { font-size: clamp(30px, 4vw, 38px); }
-.account-status:not(:empty) { color: var(--muted); }
+.account-status:not(:empty) { margin-top: 10px; color: var(--muted); }
 .sync-form { margin-top: 14px; gap: 8px; }
 .sync-form :is(input, button[type=submit]) { min-height: 49px; }
 .sync-form .primary { background: var(--accent); }
 .sync-form .primary:hover { background: var(--accent-dark); }
-#sync-create-account { border-color: var(--line); }
 .sync-actions { padding-block: 10px; border-top: 1px solid var(--line); }
+@media (min-width: 741px) and (max-height: 720px) {
+  #landscape-toggle { margin-left: 20px; }
+  body[data-account-view=auth] .login-landscape { justify-content: flex-start; }
+  body[data-surface=account][data-account-view=auth] main { padding-block: 12px; }
+  body[data-account-view=auth] .account-card { padding-block: 16px; }
+  .sync-form { margin-top: 6px; }
+  .sync-field { margin-top: 4px; }
+}
 
 /* Standalone sound credits */
 .credits-page { padding: 0; }
@@ -474,8 +509,28 @@ body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0 0 8p
   dialog:not(.photo-viewer, .drink-image-dialog) { padding: 23px 17px 19px; }
   #album-mood-options { gap: 3px; }
   body[data-surface=account][data-account-view=auth] .app-layout > main {
-    place-items: end center; padding: max(115px, 19vh) 12px max(12px, env(safe-area-inset-bottom));
+    display: block; padding: 0;
   }
-  body[data-account-view=auth] .account-card { padding: 20px 17px; }
-  body[data-account-view=auth] { background-position: 44% center; }
+  body[data-account-view=auth] .account-page {
+    width: 100%; min-height: 100dvh; display: flex; flex-direction: column;
+  }
+  body[data-account-view=auth] .login-landscape {
+    --framing: 18% 65%;
+    position: relative; flex: 1 0 max(170px, 31svh);
+    padding: calc(14px + env(safe-area-inset-top)) 20px 0;
+  }
+  .account-brand { font-size: 23px; }
+  body[data-account-view=auth] .account-card {
+    margin-top: -24px; padding: 24px max(6vw, (100vw - 440px) / 2) calc(28px + env(safe-area-inset-bottom));
+    border: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -5px 24px #12332414;
+  }
+  .sync-form, .sync-field, .sync-form input, .sync-password-control { min-width: 0; }
+  .sync-form { font-size: 16px; }
+  .sync-form input { scroll-margin-block: 60px 100px; }
+  @media (max-height: 690px) {
+    body[data-account-view=auth] .account-card { padding-block: 14px calc(16px + env(safe-area-inset-bottom)); }
+    .sync-form { margin-top: 6px; gap: 5px; }
+    .sync-field { margin-top: 5px; gap: 5px; }
+    .sync-form .primary { margin-top: 10px; }
+  }
 }

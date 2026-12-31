@@ -6,7 +6,7 @@
 
 ![快记拼贴首页的电脑版和手机版](docs/images/current/xinqing-collage-home.jpg)
 
-首页采用「快记拼贴」，将心情记录、图文日记、情绪趋势和自然声放在同一个看板里。登录、注册和找回密码采用全景封面。[查看双端登录页](docs/images/current/xinqing-panorama-login.jpg)
+首页采用「快记拼贴」，将心情记录、图文日记、情绪趋势和自然声放在同一个看板里。登录页采用可暂停的动态湖景，手机端将表单放在风景下方。[查看双端登录页](docs/images/current/xinqing-panorama-login.jpg)
 
 ## 核心功能
 
