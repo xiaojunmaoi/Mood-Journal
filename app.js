@@ -43,18 +43,16 @@
   function shortDate(value) { return new Date(value).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); }
   function setDate() {
     const now = new Date();
-    $('#date-month').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月`;
-    $('#date-weekday').textContent = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()];
-    $('#date-day').textContent = String(now.getDate()).padStart(2, '0');
-    $('#mobile-date').dateTime = J.dayKey(now);
-    $('#mobile-date').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日  ${$('#date-weekday').textContent}`;
+    const date = $('#today-date');
+    date.dateTime = J.dayKey(now);
+    date.textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(now);
   }
   function tagsSelected() { return $$('#tag-options input:checked').map(input => input.value); }
   function buildForm() {
     J.moods.forEach((label, i) => {
       const wrapper = el('label', 'mood-choice');
       const input = el('input'); input.type = 'radio'; input.name = 'mood'; input.value = String(i + 1); input.setAttribute('aria-label', label);
-      const face = el('span', 'mood-face'); face.style.setProperty('--face-position', `${i * 25}%`); face.setAttribute('aria-hidden', 'true');
+      const face = el('span', 'mood-face'); face.dataset.moodFace = String(i + 1); face.setAttribute('aria-hidden', 'true');
       wrapper.append(input, face, el('span', 'mood-label', label));
       $('#mood-options').append(wrapper);
       input.addEventListener('change', () => { selectedMood = i + 1; $('#form-error').hidden = true; updateSuggestion(J.recommend({ mood: selectedMood, tags: tagsSelected() })); });
@@ -74,7 +72,8 @@
     $$('#tag-options input').forEach(input => { input.checked = entry.tags.includes(input.value); });
     $('#journal-note').value = entry.note;
     updateCounter(); $('#form-error').hidden = true; $('#save-success').hidden = true;
-    $('#save-entry').replaceChildren(document.createTextNode(editingId ? '保存修改' : '记下这一刻'), Object.assign(icon('arrow-right'), { className: 'icon' }));
+    $('#save-entry').textContent = editingId ? '保存修改' : '保存心情';
+    $('#quick-extras').open = Boolean(editingId || entry.note || (!demo && entry.tags.length));
     $('#cancel-edit').hidden = !editingId;
   }
   async function saveEntry(event) {
@@ -149,7 +148,7 @@
     $('#save-success').hidden = true;
     page = next;
     const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next;
-    const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['album', 'editor', 'entry'].includes(surface) ? 'review' : surface;
+    const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['editor', 'entry'].includes(surface) ? 'album' : surface;
     $('#demo-toggle').disabled = surface === 'editor' || surface === 'drink-editor';
     document.body.dataset.surface = surface;
     $$('.page').forEach(section => { section.hidden = section.id !== `page-${surface}`; });
@@ -262,7 +261,11 @@
   $('#mood-form').addEventListener('submit', saveEntry);
   $('#cancel-edit').addEventListener('click', () => { editingId = null; setForm(); toast('已取消编辑，原记录没有改变。'); });
   $('#demo-toggle').addEventListener('click', toggleDemo); $('#demo-exit').addEventListener('click', toggleDemo);
-  $$('[data-goto]').forEach(button => button.addEventListener('click', () => goto(button.dataset.goto)));
+  $$('[data-goto]').forEach(control => control.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goto(control.dataset.goto);
+  }));
   window.addEventListener('hashchange', () => changePage(location.hash.slice(1)));
   $('.skip-link').addEventListener('click', event => { event.preventDefault(); $('#main').focus(); $('#main').scrollIntoView(); });
   let resizeTimeout; window.addEventListener('resize', () => { clearTimeout(resizeTimeout); resizeTimeout = setTimeout(renderData, 100); });

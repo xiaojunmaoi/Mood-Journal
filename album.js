@@ -5,7 +5,7 @@
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
   const icon = name => { const img = el('img', 'icon'); img.src = `assets/icons/${name}.svg`; img.alt = ''; return img; };
   const button = (label, cls, click) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', click); return b; };
-  function face(mood) { const span = el('span', 'mood-face'); span.style.setProperty('--face-position', `${(mood - 1) * 25}%`); span.setAttribute('aria-hidden', 'true'); return span; }
+  function face(mood) { const span = el('span', 'mood-face'); span.dataset.moodFace = String(mood); span.setAttribute('aria-hidden', 'true'); return span; }
   function moodLabel(mood) { const span = el('span', 'mini-mood'); if (mood) span.append(face(mood), document.createTextNode(J.moods[mood - 1])); return span; }
   const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', weekday: 'short' }).replace(/(周|星期)/, ' · $1');
   function examples() {

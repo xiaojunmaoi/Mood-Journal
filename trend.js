@@ -130,33 +130,42 @@
       const scale = window.devicePixelRatio || 1;
       canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
       const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
-      const left = 46, right = 19, top = 17, bottom = 30, plotWidth = width - left - right;
+      const compact = width < 210;
+      const left = compact ? 9 : 49, right = compact ? 15 : 19, top = 13, bottom = 26, plotWidth = width - left - right;
+      const theme = getComputedStyle(canvas);
+      const accent = theme.getPropertyValue('--accent').trim();
+      const muted = theme.getPropertyValue('--muted').trim();
+      const grid = theme.getPropertyValue('--line').trim();
+      const soft = theme.getPropertyValue('--soft').trim();
       const px = key => range.length === 1 ? left + plotWidth / 2 : left + (J.dayNumber(key) - J.dayNumber(range.start)) / (range.length - 1) * plotWidth;
       const py = value => top + (5 - value) / 4 * (height - top - bottom);
       view.geometry = { width, left, plotWidth };
       view.days = new Map(stats.days.map(day => [day.key, day]));
       ctx.font = '11px "Microsoft YaHei", sans-serif'; ctx.textBaseline = 'middle';
       for (const value of [1, 3, 5]) {
-        const y = py(value); ctx.strokeStyle = stats.days.length ? '#ded5c88c' : '#ded5c844'; ctx.lineWidth = .7;
+        const y = py(value); ctx.strokeStyle = grid; ctx.lineWidth = .7;
         ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(width - right, y); ctx.stroke();
-        ctx.fillStyle = '#8b7d6b'; ctx.textAlign = 'right'; ctx.fillText(J.moods[value - 1], left - 8, y);
+        if (!compact) {
+          ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.fillText(J.moods[value - 1], left - 8, y);
+        }
       }
-      const count = Math.min(range.length, width < 400 ? 5 : 7);
+      const count = Math.min(range.length, compact ? 3 : width < 400 ? 5 : 7);
       for (let i = 0; i < count; i++) {
         const offset = count === 1 ? 0 : Math.round(i * (range.length - 1) / (count - 1));
         const key = J.shiftDay(range.start, offset), x = px(key);
-        ctx.strokeStyle = '#e4dbcf55'; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, height - bottom); ctx.stroke();
-        ctx.fillStyle = key === J.dayKey(new Date()) ? '#b9654b' : '#8b7d6b'; ctx.textAlign = 'center';
+        ctx.strokeStyle = soft; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, height - bottom); ctx.stroke();
+        ctx.fillStyle = key === J.dayKey(new Date()) ? accent : muted;
+        ctx.textAlign = compact && i === 0 ? 'left' : compact && i === count - 1 ? 'right' : 'center';
         ctx.fillText(`${Number(key.slice(5, 7))}/${Number(key.slice(8))}`, x, height - 10);
       }
-      ctx.strokeStyle = '#b9654b'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.beginPath();
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.25; ctx.lineJoin = 'round'; ctx.beginPath();
       let previous;
       for (const day of stats.days) {
         if (previous && J.dayNumber(day.key) - J.dayNumber(previous.key) === 1) ctx.lineTo(px(day.key), py(day.value));
         else ctx.moveTo(px(day.key), py(day.value));
         previous = day;
       }
-      ctx.stroke(); ctx.fillStyle = '#b9654b';
+      ctx.stroke(); ctx.fillStyle = accent;
       for (const day of stats.days) { ctx.beginPath(); ctx.arc(px(day.key), py(day.value), range.length > 90 ? 2.5 : 3.8, 0, Math.PI * 2); ctx.fill(); }
       const summary = stats.days.length <= 31 ? stats.days.map(d => `${d.key}：${d.value.toFixed(1)}分，${d.count}条`).join('；') : `共${stats.days.length}天有心情记录`;
       canvas.setAttribute('aria-label', `${formatRange(range)}心情轨迹；${stats.totalCount}条心情记录。${summary}。左右方向键查看有记录的日期。`);

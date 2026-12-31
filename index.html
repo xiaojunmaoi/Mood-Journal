@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf6ee">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f1">
   <meta name="description" content="心晴，一个温柔的情绪日记。记下此刻的心情，理解自己的变化，给自己一点关怀。">
   <title>心晴 · 给情绪一个安放的地方</title>
   <link rel="icon" href="assets/icons/sun.svg" type="image/svg+xml">
@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="album.css">
   <link rel="stylesheet" href="trend.css">
   <link rel="stylesheet" href="drinks.css">
+  <link rel="stylesheet" href="collage.css">
   <script src="assets/capacitor-core.js" defer></script>
   <script src="journal.js" defer></script>
   <script src="sync-config.js" defer></script>
@@ -33,16 +34,16 @@
 <body data-surface="loading">
   <a class="skip-link" href="#main">跳转到主要内容</a>
   <header class="site-header">
-    <a class="brand" href="#today" aria-label="心晴首页"><img src="assets/icons/sun.svg" alt="" class="brand-sun"><span>心晴</span></a>
-    <span class="brand-tagline handwritten">让情绪，也有安放的地方。</span>
+    <a class="brand" href="#today" data-goto="today" aria-label="心晴首页"><span class="sunrise" aria-hidden="true"></span><span>心晴</span></a>
     <nav class="main-nav" aria-label="主要导航">
-      <a href="#today" data-page="today" class="active" aria-current="page">今日心情</a>
-      <a href="#review" data-page="review">情绪回顾</a>
-      <a href="#care" data-page="care">解忧杂货店</a>
+      <a href="#today" data-goto="today" data-page="today" class="active" aria-current="page">今日心情</a>
+      <a href="#album" data-goto="album" data-page="album">我的手帐</a>
+      <a href="#review" data-goto="review" data-page="review">情绪回顾</a>
+      <a href="#care" data-goto="care" data-page="care">解忧杂货店</a>
     </nav>
     <div class="header-actions">
       <button id="demo-toggle" class="text-button demo-toggle"><img src="assets/icons/leaf.svg" alt="" class="icon"> <span>查看示例</span><img src="assets/icons/caret-right.svg" alt="" class="icon small"></button>
-      <a href="#account" id="journal-sync-button" class="text-button account-link" hidden>登录</a>
+      <a href="#account" data-goto="account" id="journal-sync-button" class="text-button account-link" hidden>登录</a>
     </div>
   </header>
 
@@ -50,35 +51,30 @@
   <div id="storage-warning" class="notice warning" role="alert" hidden></div>
 
   <div class="app-layout">
-    <aside class="date-rail" aria-label="今天的日期">
-      <time id="mobile-date" class="mobile-date"></time>
-      <div class="date-block"><p id="date-month">2026年9月</p><p id="date-weekday">周二</p><strong id="date-day">22</strong></div>
-      <div class="rail-rule"></div>
-      <p class="rail-mantra handwritten">慢慢来，<br>也没关系。</p>
-      <img class="daisies" src="assets/daisies-transparent.png" alt="" aria-hidden="true">
-      <p class="rail-footnote handwritten">在平凡的日子里，<br>也有细小而确定的光。</p>
-    </aside>
-
     <main id="main" tabindex="-1">
       <section id="page-today" class="page" aria-labelledby="today-title">
-        <div class="today-layout">
-          <div class="journal-column">
-            <div class="page-heading"><h1 id="today-title"><span>把今天的心情，</span><wbr><span>轻轻放在这里。</span></h1><p>不必完美，只需真实。这里会温柔地接住你的每一种情绪。</p></div>
-            <button type="button" class="journal-entry" id="photo-journal-entry" data-goto="write">
-              <img class="journal-entry-art" src="assets/journal-entry.png" alt="" width="128" height="92">
-              <span class="journal-entry-copy"><strong>写图文日记</strong><span>把照片和故事，一起收进手帐</span></span>
-              <span class="journal-entry-arrow"><img src="assets/icons/arrow-right.svg" alt=""></span>
-            </button>
+        <div class="page-heading board-heading"><h1 id="today-title">今天，你好吗？</h1><time id="today-date"></time></div>
+        <div class="today-board">
             <form id="mood-form">
-              <fieldset class="mood-field"><legend>今天的心情是？</legend><div class="mood-options" id="mood-options"></div></fieldset>
-              <fieldset class="tag-field"><legend>今天，什么影响了你？<span class="optional">选填 · 可多选</span></legend><div id="tag-options" class="tag-options"></div></fieldset>
-              <label for="journal-note" class="sr-only">一句话日记</label>
-              <div class="note-input"><textarea id="journal-note" maxlength="500" placeholder="刚刚发生了什么？简单写一句也可以。" rows="3"></textarea><span id="note-count">0 / 500</span></div>
+              <fieldset class="mood-field"><legend>记下此刻的心情</legend><div class="mood-options" id="mood-options"></div></fieldset>
               <p id="form-error" class="form-error" role="alert" hidden></p>
-              <div class="form-actions"><button type="submit" id="save-entry" class="button primary">记下这一刻 <img src="assets/icons/arrow-right.svg" alt="" class="icon"></button><button type="button" id="cancel-edit" class="text-button" hidden>取消编辑</button></div>
-              <p class="privacy-note"><img src="assets/icons/lock-key.svg" alt="" class="icon small"><span id="sync-privacy-note">日记保存在本机。</span></p>
+              <details id="quick-extras" class="quick-extras">
+                <summary>补充记录</summary>
+                <fieldset class="tag-field"><legend>影响因素 <span class="optional">选填 · 可多选</span></legend><div id="tag-options" class="tag-options"></div></fieldset>
+                <label for="journal-note" class="sr-only">一句话日记</label>
+                <div class="note-input"><textarea id="journal-note" maxlength="500" placeholder="想记下什么？" rows="3"></textarea><span id="note-count">0 / 500</span></div>
+                <p class="privacy-note"><img src="assets/icons/lock-key.svg" alt="" class="icon small"><span id="sync-privacy-note">日记保存在本机。</span></p>
+              </details>
+              <div class="form-actions"><button type="submit" id="save-entry" class="button primary">保存心情</button><button type="button" id="cancel-edit" class="text-button" hidden>取消编辑</button></div>
               <p id="save-success" class="save-success" role="status" hidden></p>
             </form>
+            <button type="button" class="journal-entry" id="photo-journal-entry" data-goto="write">
+              <span class="photo-pile" aria-hidden="true">
+                <img src="assets/journal-demo-cafe.webp" alt="" width="220" height="155">
+                <img src="assets/journal-demo-lake.webp" alt="" width="220" height="155">
+              </span>
+              <span class="button primary">写图文日记</span>
+            </button>
             <section class="home-trend" aria-labelledby="home-trend-title" data-trend="home">
               <div class="trend-heading"><h2 id="home-trend-title">心情轨迹</h2><details class="trend-filter"><summary aria-label="选择心情轨迹时间范围"><img src="assets/icons/calendar-blank.svg" class="icon small" alt=""><span class="range-name">近7天</span><img src="assets/icons/caret-right.svg" class="range-caret" alt=""></summary><div class="range-options" aria-label="时间范围"><button type="button" data-range="7" aria-pressed="true">近7天<img src="assets/icons/check.svg" alt=""></button><button type="button" data-range="30" aria-pressed="false">近30天<img src="assets/icons/check.svg" alt=""></button><button type="button" data-range="custom" aria-pressed="false">自定义日期<img src="assets/icons/check.svg" alt=""></button></div></details></div>
               <div class="trend-meta"><p class="range-dates" aria-live="polite"></p><span class="data-label" id="home-data-label">我的记录</span></div>
@@ -87,21 +83,22 @@
               <p class="chart-announcement sr-only" role="status" aria-live="polite"></p>
               <button class="text-button chart-link" type="button" data-goto="album">翻看手帐 <img src="assets/icons/arrow-right.svg" alt="" class="icon small"></button>
             </section>
-          </div>
+            <button class="sound-feature" type="button" data-activity="noise">
+              <span><img src="assets/icons/headphones.svg" class="icon" alt="">听自然声</span>
+            </button>
+        </div>
           <aside class="care-margin" aria-label="今日自我关怀建议">
+            <div class="section-heading"><h2>自我关怀</h2><a href="#care" data-goto="care" class="text-button">查看全部</a></div>
             <section id="care-carousel" class="care-carousel" role="region" aria-roledescription="轮播" aria-label="三种自我关怀便签" tabindex="0">
               <div id="care-stage" class="care-stage"></div>
               <div class="care-navigation"><button type="button" id="care-prev" class="carousel-arrow" aria-label="上一张便签"><img src="assets/icons/caret-left.svg" alt=""></button><div class="care-pagination"><div id="care-dots" class="care-dots"></div><p id="care-position" aria-live="polite" aria-atomic="true">散步 · 3 / 3</p></div><button type="button" id="care-next" class="carousel-arrow" aria-label="下一张便签"><img src="assets/icons/caret-right.svg" alt=""></button></div>
-              <p class="carousel-hint">左右切换，选一个此刻需要的小休息</p>
             </section>
-            <p class="margin-mantra handwritten">你已经做得很好了。</p><p class="margin-footnote">每一种心情，都值得被认真对待。</p>
           </aside>
-        </div>
       </section>
 
       <section id="page-review" class="page" aria-labelledby="review-title" hidden>
         <nav class="review-tabs" aria-label="回顾方式"><a href="#review" aria-current="page">情绪趋势</a><a href="#album">我的手帐</a></nav>
-        <div class="page-heading"><span class="eyebrow">翻一翻，属于你的日子</span><h1 id="review-title">原来，我也走过了这么多。</h1><p>看见情绪的变化，也看见一直在努力的自己。</p></div>
+        <div class="page-heading"><h1 id="review-title">情绪回顾</h1></div>
         <div class="review-summary"><section class="review-trend" aria-labelledby="review-trend-title" data-trend="review">
               <div class="trend-heading"><h2 id="review-trend-title">心情轨迹</h2><details class="trend-filter"><summary aria-label="选择心情轨迹时间范围"><img src="assets/icons/calendar-blank.svg" class="icon small" alt=""><span class="range-name">近7天</span><img src="assets/icons/caret-right.svg" class="range-caret" alt=""></summary><div class="range-options" aria-label="时间范围"><button type="button" data-range="7" aria-pressed="true">近7天<img src="assets/icons/check.svg" alt=""></button><button type="button" data-range="30" aria-pressed="false">近30天<img src="assets/icons/check.svg" alt=""></button><button type="button" data-range="custom" aria-pressed="false">自定义日期<img src="assets/icons/check.svg" alt=""></button></div></details></div>
               <div class="trend-meta"><p class="range-dates" aria-live="polite"></p><span class="data-label" id="review-data-label">我的记录</span></div>
@@ -110,12 +107,11 @@
               <p class="chart-announcement sr-only" role="status" aria-live="polite"></p>
 
             </section><section class="trigger-panel"><h2>情绪背后的小线索</h2><p class="muted small-text" id="trigger-range-caption">所选时间内，低落时常出现的影响因素</p><div id="trigger-bars"></div><p id="trigger-insight" class="insight"></p><p class="fine-print">这些只是记录中的关联，不代表因果或心理诊断。</p></section></div>
-        <div class="review-album-link"><p>照片、文字与心情，都收在你的手帐里。</p><a href="#album" class="button outline">翻看我的手帐 <img src="assets/icons/arrow-right.svg" class="icon" alt=""></a></div>
       </section>
 
       <section id="page-care" class="page shop-page" aria-labelledby="care-title" hidden>
-        <div class="shop-heading"><div><h1>解忧杂货店</h1><p>收藏一点喜欢，给日常添些趣味。</p></div><p class="shop-handnote handwritten">好的味道，<br>也在平凡的日子里。</p></div><nav class="shop-tabs" aria-label="解忧杂货店分类"><a href="#care" aria-current="page"><img src="assets/icons/leaf.svg" class="icon" alt="">自我关怀</a><a href="#drinks"><img src="assets/icons/martini.svg" class="icon" alt="">骏马特调</a></nav>
-        <div class="page-heading"><span class="eyebrow">留一点时间，给自己</span><h2 id="care-title">不急着变好，先照顾好自己。</h2><p>选一件现在愿意做的小事。没有任务，也不需要打卡。</p></div>
+        <div class="shop-heading"><h1>解忧杂货店</h1></div><nav class="shop-tabs" aria-label="解忧杂货店分类"><a href="#care" aria-current="page"><img src="assets/icons/leaf.svg" class="icon" alt="">自我关怀</a><a href="#drinks"><img src="assets/icons/martini.svg" class="icon" alt="">骏马特调</a></nav>
+        <div class="page-heading"><h2 id="care-title">自我关怀</h2></div>
         <div class="care-grid">
           <article class="activity-card breathing-card"><img src="assets/icons/wind.svg" class="activity-icon" alt=""><p class="eyebrow">慢下来 · 1分钟</p><h2>跟着呼吸，回到此刻</h2><p>暂时放下手边的事，跟随轻柔的节奏，自然地呼吸。</p><button class="button outline" data-activity="breathe">开始呼吸练习 <img src="assets/icons/arrow-right.svg" class="icon" alt=""></button></article>
           <article class="activity-card noise-card"><img src="assets/icons/headphones.svg" class="activity-icon" alt=""><p class="eyebrow">静一静 · 白噪音</p><h2>给自己一段自然的声音</h2><p>细雨、海浪、森林、溪流，选一种此刻想听的声音。</p><div class="sound-preview" aria-label="提供细雨、海浪、森林和溪流四种自然声"><span><img src="assets/icons/cloud-rain.svg" alt="">细雨</span><span><img src="assets/icons/waves.svg" alt="">海浪</span><span><img src="assets/icons/tree.svg" alt="">森林</span><span><img src="assets/icons/drop.svg" alt="">溪流</span></div><button class="button outline" data-activity="noise">选择白噪音 <img src="assets/icons/arrow-right.svg" class="icon" alt=""></button></article>
@@ -126,8 +122,8 @@
       </section>
 
       <section id="page-drinks" class="page shop-page" aria-labelledby="drinks-title" hidden>
-        <div class="shop-heading"><div><h1>解忧杂货店</h1><p>收藏一点喜欢，给日常添些趣味。</p></div><p class="shop-handnote handwritten">好的味道，<br>也在平凡的日子里。</p></div><nav class="shop-tabs" aria-label="解忧杂货店分类"><a href="#care"><img src="assets/icons/leaf.svg" class="icon" alt="">自我关怀</a><a href="#drinks" aria-current="page"><img src="assets/icons/martini.svg" class="icon" alt="">骏马特调</a></nav>
-        <div class="drinks-heading"><div><h2 id="drinks-title">骏马特调</h2><p>记下喜欢的味道，也分享可以自己调的一杯。</p></div><a href="#drink-write" class="button outline"><img src="assets/icons/plus.svg" class="icon" alt="">收录一杯</a></div>
+        <div class="shop-heading"><h1>解忧杂货店</h1></div><nav class="shop-tabs" aria-label="解忧杂货店分类"><a href="#care"><img src="assets/icons/leaf.svg" class="icon" alt="">自我关怀</a><a href="#drinks" aria-current="page"><img src="assets/icons/martini.svg" class="icon" alt="">骏马特调</a></nav>
+        <div class="drinks-heading"><div><h2 id="drinks-title">骏马特调</h2></div><a href="#drink-write" class="button primary"><img src="assets/icons/plus.svg" class="icon" alt="">收录一杯</a></div>
         <div class="drinks-toolbar"><div class="drink-filters" aria-label="酒单筛选"><button type="button" data-drink-filter="all" aria-pressed="true">全部</button><button type="button" data-drink-filter="recipe" aria-pressed="false">可以自己调</button><button type="button" data-drink-filter="recommendation" aria-pressed="false">好喝推荐</button></div><button type="button" id="drinks-backup" class="text-button">备份与恢复</button></div>
         <p class="drinks-status" id="drinks-status" role="status"></p>
         <div id="drinks-grid" class="drinks-grid"></div>
@@ -166,11 +162,10 @@
 
       <section id="page-album" class="page" aria-labelledby="album-title" hidden>
         <nav class="review-tabs" aria-label="回顾方式"><a href="#review">情绪趋势</a><a href="#album" aria-current="page">我的手帐</a></nav>
-        <div class="album-heading"><div><p class="eyebrow" id="album-month"></p><h1 id="album-title">把日子，收进相册。</h1></div><a href="#write" class="button outline album-new"><img src="assets/icons/plus.svg" class="icon" alt="">记一笔</a></div>
+        <div class="album-heading"><div><h1 id="album-title">我的手帐</h1><p class="eyebrow" id="album-month"></p></div><a href="#write" class="button primary album-new"><img src="assets/icons/plus.svg" class="icon" alt="">记一笔</a></div>
         <div class="album-tools"><div class="album-filters" aria-label="手帐筛选"><button type="button" data-album-filter="all" aria-pressed="true">全部记录</button><button type="button" data-album-filter="photos" aria-pressed="false">有照片</button></div><button type="button" id="album-backup" class="text-button">备份与恢复</button></div>
         <p id="album-sync-status" class="fine-print" aria-live="polite"></p>
         <div id="album-list" class="album-grid" aria-live="polite"></div>
-        <p class="album-footnote">照片和文字，都安静地留在这里。</p>
       </section>
 
       <section id="page-editor" class="page" aria-label="日记编辑器" hidden>
@@ -199,7 +194,7 @@
       </section>
       <section id="page-account" class="page account-page" aria-labelledby="sync-title" hidden>
         <div class="account-card">
-          <div class="account-brand"><span class="account-brand-mark" aria-hidden="true"><span class="account-sun"></span></span><span>心晴</span></div>
+          <div class="account-brand"><span class="sunrise" aria-hidden="true"></span><span>心晴</span></div>
           <h1 id="sync-title" tabindex="-1">登录</h1>
           <p id="sync-status" class="account-status" role="status">账号服务暂不可用。</p>
           <div id="sync-auth" hidden>
@@ -254,7 +249,7 @@
           <button type="button" id="sync-cancel" class="text-button" data-sync-action hidden>取消操作</button>
         </div>
       </section>
-      <footer class="site-footer"><span>心晴 · 每一种感受，都有它的位置。</span><div class="footer-links"><a href="assets/audio/CREDITS.html" target="_blank" rel="noopener">声音来源</a><button class="text-button" id="privacy-button">关于数据与隐私</button></div></footer>
+      <footer class="site-footer"><div class="footer-links"><a href="assets/audio/CREDITS.html" target="_blank" rel="noopener">声音来源</a><button class="text-button" id="privacy-button">数据与隐私</button></div></footer>
     </main>
   </div>
 
