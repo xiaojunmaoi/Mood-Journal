@@ -260,7 +260,7 @@ async function register(page, email, proof = '123456') {
   assert(await page.evaluate("sessionStorage.getItem('xinqing.sync.session.v1') === null"));
   await page.evaluate(`document.querySelector('#sync-code').value = ${JSON.stringify(proof)};
     document.querySelector('#sync-code-form').requestSubmit()`);
-  await page.wait("!document.querySelector('#page-album').hidden", 'verified account opens journal');
+  await page.wait("location.hash === '#today' && !document.querySelector('#page-today').hidden", 'verified account opens the home page');
 }
 
 async function recover(page, email, proof = '123456') {
@@ -398,7 +398,7 @@ async function main() {
     await submitEmail(pc, 'owner@example.test', originalPassword);
     await pc.wait("document.querySelector('#sync-status').textContent.includes('密码有误')", 'old password rejected');
     await submitEmail(pc, 'owner@example.test', newPassword);
-    await pc.wait("!document.querySelector('#page-album').hidden", 'new password opens journal');
+    await pc.wait("location.hash === '#today' && !document.querySelector('#page-today').hidden", 'successful login with the new password opens the home page');
     await waitRecord(pc, '手机照片日记');
     assert(await pc.evaluate("JournalStore.list().then(rows => rows[0].photos[0].blob.size > 0)"));
 

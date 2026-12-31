@@ -420,7 +420,7 @@
         if (error.status === 400 || error.status === 401) return '邮箱或密码有误，请重试。';
         return '登录暂未完成，请检查网络后重试。';
       });
-      if (loggedIn) goto('album');
+      if (loggedIn) goto('today');
     });
 
     resendButton.addEventListener('click', () => perform(async () => {
@@ -464,7 +464,7 @@
         }
         resetVerification();
       }, verificationError);
-      if (loggedIn) goto('album');
+      if (loggedIn) goto('today');
     });
 
     byId('sync-guest').addEventListener('click', () => perform(async () => {
