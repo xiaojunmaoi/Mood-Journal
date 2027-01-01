@@ -6,11 +6,6 @@
     forest: { name: '森林', icon: 'tree', copy: '在树影与鸟鸣之间，停留片刻。' },
     stream: { name: '溪流', icon: 'drop', copy: '听潺潺的流水，不急着向前。' }
   };
-  const notes = [
-    { kind: 'breathe', name: '呼吸', title: '慢下来，和自己在一起。', copy: '停下一分钟，陪自己呼吸。', image: 'assets/daisies-transparent.png', caption: '一呼一吸，都是新的开始。', action: '开始呼吸练习' },
-    { kind: 'noise', name: '白噪音', title: '让自然，陪你静一静。', copy: '选一种声音，给思绪留一点空白。', caption: '可随时暂停，按自己的节奏来。', action: '播放海浪' },
-    { kind: 'walk', name: '散步', title: '走一走，看见不一样的风景。', copy: '出去走走，给自己5分钟。', image: 'assets/walking-transparent.png', caption: '走一走，风会带来新的心情。', action: '查看散步建议' }
-  ];
   const make = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text) n.textContent = text; return n; };
   const image = (src, className, alt = '') => { const n = make('img', className); n.src = src; n.alt = alt; n.draggable = false; return n; };
   const icon = name => image(`assets/icons/${name}.svg`, 'icon');
@@ -142,124 +137,78 @@
     };
   }
 
-  function create({ openActivity }) {
-    let selected = 'ocean', active = 2, player = null, session = null, timer = null;
-    let volume = .4, timerChoice = 0, pointerStart = null, suppressClick = false;
-    const stopFocus = createFocusPlayer(document.querySelector('#focus-player'), () => volume);
-    const viewport = document.querySelector('#care-carousel');
-    const stage = document.querySelector('#care-stage');
-    const dots = document.querySelector('#care-dots');
-    const soundButtons = [];
-    const artworks = {};
-    let artStatus, artRetry;
-    function renderArtwork() {
-      Object.entries(artworks).forEach(([key, entry]) => { entry.img.hidden = key !== selected || entry.state !== 'ready'; });
-      const state = artworks[selected]?.state;
-      artStatus.hidden = state === 'ready';
-      artStatus.textContent = state === 'error' ? '插画暂时没能加载。' : `正在准备${sounds[selected].name}插画…`;
-      artRetry.hidden = state !== 'error';
-    }
-    function loadArtwork(key, retry = false) {
-      const entry = artworks[key], version = ++entry.version;
-      entry.state = 'loading';
-      entry.img.onload = async () => {
-        try {
-          await entry.img.decode();
-          if (version === entry.version) { entry.state = 'ready'; renderArtwork(); }
-        } catch {
-          if (version === entry.version) { entry.state = 'error'; renderArtwork(); }
-        }
-      };
-      entry.img.onerror = () => { if (version === entry.version) { entry.state = 'error'; renderArtwork(); } };
-      entry.img.src = `assets/sound-${key}.webp${retry ? `?retry=${Date.now()}` : ''}`;
-      renderArtwork();
-    }
-    function buildArtwork() {
-      const gallery = make('div', 'note-art sound-art-gallery');
-      artStatus = make('p', 'sound-art-status'); artStatus.setAttribute('role', 'status');
-      artRetry = button('重新加载插画', 'sound-art-retry', () => loadArtwork(selected, true)); artRetry.hidden = true;
-      Object.entries(sounds).forEach(([key, sound]) => {
-        const img = make('img', 'sound-art'); img.dataset.sound = key; img.alt = `水彩${sound.name}`; img.draggable = false; img.hidden = true;
-        artworks[key] = { img, state: 'loading', version: 0 }; gallery.append(img);
-      });
-      gallery.append(artStatus, artRetry);
-      Object.keys(sounds).forEach(key => loadArtwork(key));
-      return gallery;
-    }
-    function buildSoundChoices(container, detailed, choose) {
-      container.setAttribute('role', 'group'); container.setAttribute('aria-label', '选择自然声音');
-      Object.entries(sounds).forEach(([key, sound]) => {
-        const b = button('', detailed ? 'sound-tile' : 'sound-chip', () => choose(key));
-        b.dataset.sound = key; b.setAttribute('aria-label', sound.name); b.setAttribute('aria-pressed', String(key === selected));
-        if (detailed) b.append(image(`assets/sound-${key}.webp`, 'sound-thumbnail'));
-        const label = make('span', 'sound-label'); label.append(icon(sound.icon), document.createTextNode(sound.name)); b.append(label);
-        container.append(b); soundButtons.push(b);
-      });
-    }
-    const slides = notes.map((note, index) => {
-      const slide = make('article', `care-slide care-slide-${note.kind}`);
-      slide.dataset.kind = note.kind; slide.setAttribute('role', 'group'); slide.setAttribute('aria-roledescription', '便签'); slide.setAttribute('aria-label', `${note.name}，第${index + 1}张，共3张`);
-      const tape = make('span', 'note-tape'); tape.setAttribute('aria-hidden', 'true');
-      const heading = make('h2', 'note-title');
-      const lines = { breathe: ['慢下来，', '和自己在一起。'], noise: ['让自然，', '陪你静一静。'], walk: ['走一走，', '看见不一样的风景。'] };
-      lines[note.kind].forEach(line => heading.append(make('span', '', line)));
-      const art = note.kind === 'noise' ? buildArtwork() : image(note.image, 'note-art', note.kind === 'breathe' ? '水彩雏菊' : '水彩帆布鞋');
-      const content = make('div', 'note-content');
-      content.append(make('p', 'note-category', note.name), heading, make('p', 'note-copy', note.copy), art);
-      if (note.kind === 'noise') {
-        const choices = make('div', 'note-sounds'); buildSoundChoices(choices, false, selectSound); content.append(choices);
-      } else content.append(make('p', 'note-caption handwritten', note.caption));
-      const action = button('', `button ${note.kind === 'noise' ? 'primary' : 'outline'} note-action`, () => openActivity(note.kind, note.kind === 'noise'));
-      action.dataset.careStart = note.kind; action.append(icon(note.kind === 'noise' ? 'play' : 'arrow-right'), make('span', '', note.action));
-      content.append(action, make('p', 'note-footnote', note.kind === 'noise' ? note.caption : note.kind === 'breathe' ? '1分钟 · 跟着舒服的节奏' : '5分钟 · 给自己一个小休息'));
-      slide.append(tape, content); stage.append(slide);
-      const peek = button('', `care-peek care-peek-${index}`, () => select(note.kind));
-      peek.dataset.kind = note.kind; peek.append(make('span', '', note.name));
-      peek.setAttribute('aria-label', `切换到${note.name}便签`); stage.append(peek);
-      const dot = button('', 'care-dot', () => select(note.kind)); dot.setAttribute('aria-label', `查看${note.name}，第${index + 1}张，共3张`); dots.append(dot);
-      dot.dataset.kind = note.kind;
-      return { slide, peek, dot };
-    });
-    function select(kind) {
-      const index = notes.findIndex(note => note.kind === kind); if (index < 0) return;
-      active = index;
-      slides.forEach(({ slide, peek, dot }, i) => {
-        const depth = (i - active + notes.length) % notes.length;
-        const position = depth === 0 ? 'current' : depth === 1 ? 'next' : 'previous';
-        slide.dataset.depth = depth; peek.dataset.depth = depth;
-        slide.dataset.position = position; slide.inert = i !== active; slide.setAttribute('aria-hidden', String(i !== active));
-        peek.hidden = i === active; peek.dataset.position = position;
-        dot.setAttribute('aria-current', i === active ? 'true' : 'false');
-      });
-      document.querySelector('#care-position').textContent = `${notes[active].name} · ${active + 1} / 3`;
-    }
-    function step(direction) { select(notes[(active + direction + 3) % 3].kind); }
-    document.querySelector('#care-prev').addEventListener('click', () => step(-1));
-    document.querySelector('#care-next').addEventListener('click', () => step(1));
-    viewport.addEventListener('keydown', event => {
-      if (event.target.matches('input, select, textarea')) return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); step(event.key === 'ArrowLeft' ? -1 : 1); viewport.focus({ preventScroll: true }); }
-    });
-    stage.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse') pointerStart = { x: event.clientX, y: event.clientY }; });
-    stage.addEventListener('pointerup', event => {
-      if (!pointerStart) return;
-      const dx = event.clientX - pointerStart.x, dy = event.clientY - pointerStart.y; pointerStart = null;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { step(dx < 0 ? 1 : -1); suppressClick = true; setTimeout(() => { suppressClick = false; }, 400); }
-    });
-    stage.addEventListener('pointercancel', () => { pointerStart = null; });
-    stage.addEventListener('click', event => { if (suppressClick) { event.preventDefault(); event.stopImmediatePropagation(); suppressClick = false; } }, true);
+  function bindHomeCarePages(stage, stopFocus) {
+    const pages = [...stage.querySelectorAll('[data-care-page]')];
+    const previous = document.querySelector('#home-care-prev');
+    const next = document.querySelector('#home-care-next');
+    const position = document.querySelector('#home-care-position');
+    const dots = [...stage.parentElement.querySelectorAll('.home-care-dots i')];
+    let index = 0;
+    let swipeStart = null;
 
-    function selectSound(key) {
-      if (!sounds[key]) return;
-      selected = key;
-      for (let i = soundButtons.length - 1; i >= 0; i--) {
-        const b = soundButtons[i]; if (!b.isConnected) { soundButtons.splice(i, 1); continue; }
-        b.setAttribute('aria-pressed', String(b.dataset.sound === key));
+    function flip(direction) {
+      const outgoing = pages[index];
+      if (outgoing.contains(document.activeElement)) {
+        (direction === 1 ? next : previous).focus({ preventScroll: true });
       }
-      renderArtwork();
-      stage.querySelector('[data-care-start=noise] span').textContent = `播放${sounds[key].name}`;
-      if (player) player.select(key);
-      updateSoundUI();
+      if (outgoing.id === 'focus-player') stopFocus();
+      outgoing.hidden = true;
+      index = (index + direction + pages.length) % pages.length;
+      stage.dataset.direction = direction === 1 ? 'next' : 'previous';
+      pages[index].hidden = false;
+      position.textContent = `${pages[index].dataset.carePage} · ${index + 1} / ${pages.length}`;
+      dots.forEach((dot, i) => dot.classList.toggle('current', i === index));
+    }
+
+    previous.addEventListener('click', () => flip(-1));
+    next.addEventListener('click', () => flip(1));
+    previous.parentElement.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      flip(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    stage.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' || !event.isPrimary || event.target.closest('button')) return;
+      swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    stage.addEventListener('pointerup', event => {
+      if (swipeStart?.id !== event.pointerId) return;
+      const dx = event.clientX - swipeStart.x;
+      const dy = event.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) flip(dx < 0 ? 1 : -1);
+    });
+    stage.addEventListener('pointercancel', event => {
+      if (swipeStart?.id === event.pointerId) swipeStart = null;
+    });
+  }
+
+  function create() {
+    let selected = 'ocean', player = null, session = null, timer = null;
+    let volume = .4, timerChoice = 0;
+    const stopFocus = createFocusPlayer(document.querySelector('#focus-player'), () => volume);
+    bindHomeCarePages(document.querySelector('#home-care-stage'), stopFocus);
+
+    function buildSoundChoices(container) {
+      container.setAttribute('role', 'group');
+      container.setAttribute('aria-label', '选择自然声音');
+      Object.entries(sounds).forEach(([key, sound]) => {
+        const choice = button('', 'sound-tile', () => {
+          selected = key;
+          container.querySelectorAll('button').forEach(tile => {
+            tile.setAttribute('aria-pressed', String(tile === choice));
+          });
+          player?.select(key);
+          updateSoundUI();
+        });
+        choice.dataset.sound = key;
+        choice.setAttribute('aria-label', sound.name);
+        choice.setAttribute('aria-pressed', String(key === selected));
+        const label = make('span', 'sound-label');
+        label.append(icon(sound.icon), document.createTextNode(sound.name));
+        choice.append(image(`assets/sound-${key}.webp`, 'sound-thumbnail'), label);
+        container.append(choice);
+      });
     }
     function totalElapsed() { return session ? session.elapsed + (session.playing ? Date.now() - session.started : 0) : 0; }
     function updateSoundUI() {
@@ -281,7 +230,7 @@
     }
     function openSound({ content, controls, finish }) {
       stopSound();
-      const choices = make('div', 'sound-grid'); buildSoundChoices(choices, true, selectSound); content.append(choices);
+      const choices = make('div', 'sound-grid'); buildSoundChoices(choices); content.append(choices);
       const playback = make('div', 'sound-playback'), wave = icon('waves'); wave.classList.add('sound-wave');
       const text = make('div'), status = make('p', 'sound-status'), copy = make('p', 'muted small-text'); status.id = 'noise-status'; status.setAttribute('role', 'status'); text.append(status, copy); playback.append(wave, text); content.append(playback);
       const volumeRow = make('label', 'sound-volume'); volumeRow.append(icon('speaker-high'), document.createTextNode('音量'));
@@ -313,8 +262,7 @@
         updateSoundUI();
       }, 250);
     }
-    select('walk'); selectSound(selected);
-    return { select, openSound, stopSound, stopFocus, playSound: () => player?.play(), selectedSound: () => selected };
+    return { openSound, stopSound, stopFocus, selectedSound: () => selected };
   }
   window.CareUI = { create, sounds };
 })();

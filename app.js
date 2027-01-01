@@ -7,14 +7,14 @@
   const icon = name => { const img = el('img'); img.src = `assets/icons/${name}.svg`; img.alt = ''; return img; };
   const ENTRY_KEY = 'xinqing.entries.v1', CARE_KEY = 'xinqing.care.v1';
   let entries = [], careLogs = [], demo = false, demoEntries = [...window.AlbumUI.examples(), ...J.examples()], demoCare = [], editingId = null, deletingId = null;
-  let selectedMood = 0, currentSuggestion = 'walk', page = 'today', toastTimeout;
+  let selectedMood = 0, page = 'today', toastTimeout;
   let rawCorrupt = null, album, shop, sync, readyPromise, storageReady = false, writeReturn = 'album';
   const drafts = { personal: { mood: 0, tags: [], note: '' }, demo: { mood: 4, tags: ['工作'], note: '' } };
   const quickDrafts = new Map();
   let journalScope = null;
   const activityNames = { breathe: '1分钟呼吸练习', rain: '温柔雨声', noise: '白噪音', walk: '5分钟散步' };
   let activity = null, activityTimer = null;
-  const care = window.CareUI.create({ openActivity });
+  const care = window.CareUI.create();
   const trend = window.TrendUI.create({ data, isDemo: () => demo });
 
   function warning(message) { $('#storage-warning').textContent = message; $('#storage-warning').hidden = false; }
@@ -75,6 +75,7 @@
     $('#save-entry').textContent = editingId ? '保存修改' : '保存心情';
     $('#quick-extras').open = Boolean(editingId || entry.note || (!demo && entry.tags.length));
     $('#cancel-edit').hidden = !editingId;
+    updateSuggestion(entry.mood || entry.tags.length ? J.recommend(entry) : null);
   }
   async function saveEntry(event) {
     event.preventDefault();
@@ -93,8 +94,8 @@
     toast(demo ? '已保存到示例手帐' : wasEditing ? '日记已更新' : '这一刻，已经好好收下了。');
   }
   function updateSuggestion(kind) {
-    currentSuggestion = kind === 'rain' ? 'noise' : kind;
-    care.select(currentSuggestion);
+    const label = { breathe: '呼吸练习', rain: '听自然声', noise: '听自然声', walk: '散步建议' }[kind];
+    $('#home-care-suggestion').textContent = label ? `建议 · ${label}` : '';
   }
   async function refreshRecords() { if (storageReady) entries = await window.JournalStore.list(); renderData(); }
   async function changeJournalScope(owner) {
@@ -219,7 +220,7 @@
     else { activity.running = true; activity.started = Date.now(); $('#timer-toggle').textContent = '暂停一下'; activityTimer = setInterval(updateTimer, 250); }
     updateTimer();
   }
-  function openActivity(kind, autoPlay = false) {
+  function openActivity(kind) {
     cleanupActivity();
     activity = { kind, elapsed: 0, running: false, started: 0, duration: kind === 'walk' ? 300 : 60, demo, entryId: data().length ? [...data()].sort((a,b) => new Date(b.date) - new Date(a.date))[0].id : null };
     $('#activity-title').textContent = activityNames[kind];
@@ -240,7 +241,6 @@
       const toggle = control('开始练习', 'primary', toggleTimer); toggle.id = 'timer-toggle'; controls.append(toggle, control('结束并记录感受', 'outline', finishActivity));
     }
     $('#activity-dialog').showModal();
-    if (kind === 'noise' && autoPlay) care.playSound();
   }
   function finishActivity() {
     if (!activity) return;

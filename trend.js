@@ -191,6 +191,10 @@
       $('#trigger-insight').textContent = stats.triggers.length ? `这段时间的 ${stats.lowCount} 条低落记录中，有 ${stats.triggers[0].count} 条提到了“${stats.triggers[0].tag}”。回看这些片刻，或许能发现相似的情境。` : stats.lowCount ? '有些感受还没有找到原因，也没有关系。下次记录时，可以试着选一个影响因素。' : '这段时间还没有可整理的低落记录。按自己的节奏，慢慢记下就好。';
       cancelAnimationFrame(frame); frame = requestAnimationFrame(() => views.forEach(draw));
     }
+    if (window.ResizeObserver) {
+      const home = views.find(view => view.root.dataset.trend === 'home');
+      new ResizeObserver(() => { if (stats) draw(home); }).observe(home.canvas);
+    }
     return { render, closeMenus };
   }
   window.TrendUI = { create };
