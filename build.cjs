@@ -9,7 +9,7 @@ for (const file of files) {
   fs.copyFileSync(path.join(__dirname, file), destination);
 }
 const iconOutput = path.join(output, 'assets/icons');
-for (const file of ['sync-api.js', 'sync-store.js', 'journal-sync.js']) {
+for (const file of ['sync-api.js', 'sync-store.js', 'journal-sync.js', 'account-profile.js']) {
   fs.copyFileSync(path.join(__dirname, file), path.join(output, file));
 }
 fs.writeFileSync(path.join(output, 'sync-config.js'), syncConfig);

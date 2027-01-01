@@ -24,6 +24,7 @@
   <script src="login-landscape.js" defer></script>
   <script src="photo-codec.js" defer></script>
   <script src="photo-tools.js" defer></script>
+  <script src="account-profile.js" defer></script>
   <script src="album.js" defer></script>
   <script src="drink-store.js" defer></script>
   <script src="drinks.js" defer></script>
@@ -309,18 +310,80 @@
             </form>
             <button type="button" id="sync-resend" class="text-button" data-sync-action hidden>重新发送</button>
           </div>
-          <div id="sync-session" hidden>
-            <p id="sync-account-email"></p>
-            <div class="sync-actions">
-              <button type="button" id="sync-guest" class="text-button" data-sync-action hidden>上传本机日记</button>
-              <button type="button" id="sync-sign-out" class="text-button" data-sync-action>退出登录</button>
-            </div>
-            <div class="sync-actions">
-              <button type="button" id="sync-clear" class="text-button" data-sync-action>清空云端日记</button>
-              <button type="button" id="sync-delete" class="text-button" data-sync-action>注销账号</button>
+          <div id="sync-session" class="account-workspace" hidden>
+            <section class="profile-overview" aria-label="个人名片">
+              <div class="profile-avatar">
+                <img id="profile-avatar-image" alt="个人头像" hidden>
+                <span class="sunrise" aria-hidden="true"></span>
+              </div>
+              <div class="profile-identity">
+                <h2 id="profile-display-title">心晴用户</h2>
+                <p id="profile-account-email"></p>
+              </div>
+            </section>
+            <div class="account-settings">
+              <section class="profile-card" aria-label="个人资料">
+                <div id="profile-summary">
+                  <div class="profile-heading">
+                    <h2>个人资料</h2>
+                    <button type="button" id="profile-edit" class="button outline" aria-controls="profile-form" aria-expanded="false">
+                      <img src="assets/icons/pencil-simple.svg" class="icon small" alt="">修改
+                    </button>
+                  </div>
+                  <dl class="profile-facts">
+                    <div><dt>个人头衔</dt><dd id="profile-saved-title">未设置</dd></div>
+                    <div><dt>登录邮箱</dt><dd id="sync-account-email"></dd></div>
+                  </dl>
+                </div>
+                <form id="profile-form" class="profile-form" aria-labelledby="profile-form-title" hidden>
+                  <h2 id="profile-form-title">编辑资料</h2>
+                  <div class="profile-photo">
+                    <div class="profile-avatar">
+                      <img id="profile-draft-image" alt="头像预览" hidden>
+                      <span class="sunrise" aria-hidden="true"></span>
+                    </div>
+                    <div class="profile-photo-details">
+                      <div class="profile-photo-actions">
+                        <button type="button" id="profile-pick-avatar" class="button outline" aria-describedby="profile-photo-help">更换头像</button>
+                        <button type="button" id="profile-remove-avatar" class="text-button" hidden>移除头像</button>
+                        <input id="profile-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+                      </div>
+                      <p id="profile-photo-help" class="fine-print">JPG、PNG、WebP</p>
+                    </div>
+                  </div>
+                  <div class="profile-title-field">
+                    <label for="profile-title">个人头衔</label>
+                    <input id="profile-title" type="text" maxlength="24" placeholder="给自己起个头衔" autocomplete="off">
+                  </div>
+                  <p class="fine-print">资料按账号保存在此设备上。</p>
+                  <div class="profile-form-actions">
+                    <button id="profile-cancel" class="text-button" type="button">取消</button>
+                    <button id="profile-save" class="button primary" type="submit">保存修改</button>
+                  </div>
+                </form>
+                <p id="profile-status" class="profile-status" role="status"></p>
+              </section>
+              <section class="profile-card" aria-labelledby="profile-management-title">
+                <div class="profile-heading">
+                  <h2 id="profile-management-title">账号管理</h2>
+                  <button type="button" id="sync-sign-out" class="text-button" data-sync-action>退出登录</button>
+                </div>
+                <details id="account-data-actions" class="account-data-actions">
+                  <summary>数据与隐私</summary>
+                  <div>
+                    <button type="button" id="sync-clear" class="text-button" data-sync-action>清空云端日记</button>
+                    <button type="button" id="sync-delete" class="text-button" data-sync-action>注销账号</button>
+                  </div>
+                </details>
+              </section>
+              <div class="profile-account-actions">
+                <a href="#album" id="sync-return" class="text-button" hidden>
+                  <img src="assets/icons/caret-left.svg" class="icon small" alt="">返回我的手帐
+                </a>
+                <button type="button" id="sync-guest" class="button outline" data-sync-action hidden>上传本机日记</button>
+              </div>
             </div>
           </div>
-          <a href="#album" id="sync-return" class="text-button" hidden>返回我的手帐</a>
           <button type="button" id="sync-cancel" class="text-button" data-sync-action hidden>取消操作</button>
           <button type="button" id="landscape-toggle" class="text-button" hidden>关闭风景动效</button>
         </div>

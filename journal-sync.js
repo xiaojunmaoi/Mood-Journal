@@ -26,6 +26,7 @@
     const status = byId('sync-status');
     const albumStatus = byId('album-sync-status');
     const privacyNote = byId('sync-privacy-note');
+    const profile = window.AccountProfile.create();
     let user, account, running, timer, requested = false;
     let busy = false, sentTo, action, authMode = 'login', requiresLogin = false, guestCount = 0;
     const recoveryWaitUntil = new Map();
@@ -75,8 +76,8 @@
       byId('sync-create-account').hidden = Boolean(user || sentTo || action || authMode !== 'login');
       byId('sync-back-login').hidden = Boolean(action || authMode === 'login');
       resendButton.hidden = !sentTo || recovering;
-      byId('sync-account-email').textContent = user?.email || '';
       byId('sync-session').hidden = verifying;
+      profile.setOwner(verifying ? null : user.id, verifying ? '' : user.email || '');
       byId('sync-guest').hidden = !guestCount;
       byId('sync-guest').textContent = `上传本机 ${guestCount} 篇日记`;
       byId('sync-return').hidden = verifying;
@@ -175,6 +176,7 @@
       if (remote.deleted) {
         await local.erase();
         await api.signOut();
+        window.AccountProfile.clear(owner);
         user = null;
         resetVerification();
         await select(null);
@@ -299,6 +301,7 @@
 
     function beforeLeave() {
       if (busy) return false;
+      profile.close();
       resetVerification();
       message(requiresLogin ? '登录已失效，请重新登录。' : '');
       render();
@@ -448,6 +451,7 @@
             if (action === 'delete') {
               await account.erase();
               await api.signOut();
+              window.AccountProfile.clear(user.id);
               user = null;
               emailInput.value = '';
               await select(null);

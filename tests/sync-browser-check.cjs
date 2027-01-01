@@ -367,6 +367,19 @@ function foreground(page) {
   return page.evaluate("window.dispatchEvent(new Event('focus'))");
 }
 
+async function captureProfilePage(page, name, width, height) {
+  const folder = process.env.XINQING_PROFILE_SCREENSHOTS;
+  if (!folder) return;
+  await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 640 });
+  try {
+    await page.evaluate('document.activeElement?.blur(); window.scrollTo(0, 0)');
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    fs.writeFileSync(path.join(folder, name + '.png'), Buffer.from(data, 'base64'));
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
 const server = http.createServer((request, response) => {
   handler(request, response).catch(error => {
     console.error(error.message);
@@ -415,6 +428,79 @@ async function main() {
 
     const id = await pc.evaluate('JournalStore.list().then(rows => rows[0].id)');
     const go = (page, route) => page.evaluate('location.hash = ' + JSON.stringify(route));
+    await pc.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
+    await go(pc, 'account');
+    await pc.wait("!document.querySelector('#page-account').hidden && !document.querySelector('#sync-session').hidden", 'signed-in profile view');
+    assert.equal(await pc.evaluate("document.querySelector('#profile-display-title').textContent"), '心晴用户');
+    assert(await pc.evaluate(`!document.querySelector('#account-data-actions').open &&
+      !document.querySelector('#profile-summary').hidden && document.querySelector('#profile-form').hidden &&
+      document.querySelector('#profile-edit').getAttribute('aria-expanded') === 'false' &&
+      document.querySelector('#profile-account-email').textContent === 'owner@example.test' &&
+      document.querySelector('#sync-account-email').textContent === 'owner@example.test'`));
+    assert(await pc.evaluate(`(() => {
+      const overview = document.querySelector('.profile-overview').getBoundingClientRect();
+      const settings = document.querySelector('.account-settings').getBoundingClientRect();
+      return Math.abs(overview.top - settings.top) < 1 && settings.left > overview.right;
+    })()`));
+    await pc.click('#profile-edit');
+    await pc.wait(`document.querySelector('#profile-summary').hidden && !document.querySelector('#profile-form').hidden &&
+      document.querySelector('#profile-edit').getAttribute('aria-expanded') === 'true'`, 'editor replaces profile summary');
+    await pc.evaluate(`(() => {
+      const title = document.querySelector('#profile-title');
+      title.value = '湖边漫步者'; title.dispatchEvent(new Event('input'));
+      const data = new DataTransfer();
+      data.items.add(new File(['invalid'], 'avatar.png', { type: 'image/png' }));
+      const input = document.querySelector('#profile-file'); input.files = data.files;
+      input.dispatchEvent(new Event('change'));
+    })()`);
+    await pc.wait("document.querySelector('#profile-status').textContent.includes('无法解码')", 'invalid image is reported');
+    await pc.evaluate(`(async () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#c9dbc5'; context.fillRect(0, 0, 400, 200);
+      context.fillStyle = '#315e4e'; context.beginPath(); context.arc(200, 126, 74, 0, 2 * Math.PI); context.fill();
+      context.fillStyle = '#f5c67f'; context.beginPath(); context.arc(200, 73, 41, 0, 2 * Math.PI); context.fill();
+      const data = new DataTransfer();
+      data.items.add(new File([await new Promise(resolve => canvas.toBlob(resolve))], 'avatar.png', { type: 'image/png' }));
+      const input = document.querySelector('#profile-file'); input.files = data.files;
+      input.dispatchEvent(new Event('change'));
+    })()`);
+    await pc.wait(`[...document.querySelectorAll('#profile-avatar-image, #profile-draft-image')].every(image =>
+      !image.hidden && image.naturalWidth === 256 && image.naturalHeight === 256)`, 'square previews are decoded');
+    assert.equal(await pc.evaluate("document.querySelector('#profile-display-title').textContent"), '湖边漫步者');
+    assert.equal(await pc.evaluate("document.querySelector('#profile-saved-title').textContent"), '未设置');
+    await pc.click('#profile-save');
+    await pc.wait(`document.querySelector('#profile-form').hidden && !document.querySelector('#profile-summary').hidden &&
+      document.querySelector('#profile-saved-title').textContent === '湖边漫步者' &&
+      document.querySelector('#profile-status').textContent === '资料已保存。'`, 'profile is saved and returns to the summary');
+    await pc.click('#profile-edit');
+    await pc.click('#profile-remove-avatar');
+    assert(await pc.evaluate("document.querySelector('#profile-avatar-image').hidden"));
+    await pc.evaluate(`(() => {
+      const title = document.querySelector('#profile-title');
+      title.value = '未保存'; title.dispatchEvent(new Event('input'));
+    })()`);
+    await pc.click('#profile-cancel');
+    assert(await pc.evaluate(`!document.querySelector('#profile-avatar-image').hidden &&
+      document.querySelector('#profile-display-title').textContent === '湖边漫步者' &&
+      document.activeElement === document.querySelector('#profile-edit')`));
+    await pc.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    await pc.click('#profile-edit');
+    assert(await pc.evaluate(`(() => {
+      const overview = document.querySelector('.profile-overview').getBoundingClientRect();
+      const settings = document.querySelector('.account-settings').getBoundingClientRect();
+      const field = document.querySelector('#profile-title').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth && field.right <= innerWidth &&
+        Math.abs(overview.left - settings.left) < 1 && settings.top > overview.bottom;
+    })()`));
+    await pc.click('#profile-cancel');
+    await pc.send('Emulation.clearDeviceMetricsOverride');
+    await captureProfilePage(pc, 'xinqing-workspace-desktop', 1440, 920);
+    await captureProfilePage(pc, 'xinqing-workspace-mobile', 390, 880);
+    await pc.click('#profile-edit');
+    await captureProfilePage(pc, 'xinqing-workspace-edit-desktop', 1440, 920);
+    await captureProfilePage(pc, 'xinqing-workspace-edit-mobile', 390, 880);
+    await pc.click('#profile-cancel');
     await go(pc, 'edit/' + id);
     await pc.wait("document.querySelector('#editor-body').value === '手机照片日记'", 'existing editor');
     await pc.evaluate(`document.querySelector('#editor-body').value = '在电脑编辑';
@@ -469,7 +555,8 @@ async function main() {
     await pc.wait("!document.querySelector('#page-album').hidden", 'PC album before reset');
     await pc.click('#journal-sync-button');
     await pc.wait("!document.querySelector('#page-account').hidden", 'account settings');
-    await pc.evaluate("window.confirm = () => true; document.querySelector('#sync-clear').click()");
+    await pc.evaluate("window.confirm = () => true; document.querySelector('#account-data-actions').open = true");
+    await pc.click('#sync-clear');
     await pc.evaluate("document.querySelector('#sync-email-form').requestSubmit()");
     await pc.wait("!document.querySelector('#sync-code-form').hidden && !document.querySelector('#sync-code-form button').disabled", 'reset verification');
     await pc.evaluate("document.querySelector('#sync-code').value = '123456'; document.querySelector('#sync-code-form').requestSubmit()");
@@ -496,6 +583,8 @@ async function main() {
 
     await pc.click('#journal-sync-button');
     await pc.wait("!document.querySelector('#page-account').hidden", 'logout page');
+    assert.equal(await pc.evaluate("document.querySelector('#profile-display-title').textContent"), '湖边漫步者');
+    await pc.wait("!document.querySelector('#profile-avatar-image').hidden && document.querySelector('#profile-avatar-image').naturalWidth === 256", 'profile survives a reload and cloud diary reset');
     await pc.click('#sync-sign-out');
     await pc.wait("!document.querySelector('#sync-auth').hidden", 'logout');
     await register(pc, 'other@example.test', origin + linkPath);
@@ -503,11 +592,13 @@ async function main() {
     assert.equal(await pc.evaluate('JournalStore.list().then(rows => rows.length)'), 0);
     await pc.click('#journal-sync-button');
     await pc.wait("!document.querySelector('#page-account').hidden", 'other account logout page');
+    assert.equal(await pc.evaluate("document.querySelector('#profile-display-title').textContent"), '心晴用户');
+    assert(await pc.evaluate("document.querySelector('#profile-avatar-image').hidden"));
     await pc.click('#sync-sign-out');
     await pc.wait("!document.querySelector('#sync-auth').hidden", 'other account logout');
     await pc.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await recoverWithExistingMail(pc, 'other@example.test', origin + '/auth/v1/verify?token=' + linkHash + '&type=recovery');
-    console.log('Passed: standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery, cloud reset and account isolation.');
+    console.log('Passed: account profile editing and isolation, standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery and cloud reset.');
   } finally {
     browser?.close();
     executable.kill();

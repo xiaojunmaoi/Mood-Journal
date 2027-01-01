@@ -140,12 +140,6 @@ body[data-account-view=session] .account-brand {
   color: var(--accent-dark);
 }
 
-#sync-account-email {
-  overflow-wrap: anywhere;
-  margin-bottom: 12px;
-}
-
-#sync-return,
 #sync-cancel {
   margin-top: 20px;
 }
@@ -173,12 +167,6 @@ body[data-account-view=session] .account-brand {
   }
 }
 
-.sync-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-}
 
 #album-sync-status:not(:empty) {
   margin: 0 0 12px;
@@ -310,8 +298,4 @@ body[data-account-view=session] .account-brand {
 #sync-resend {
   margin-top: 12px;
   margin-inline-end: 12px;
-}
-
-.sync-actions + .sync-actions {
-  margin-top: 12px;
 }
