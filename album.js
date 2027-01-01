@@ -58,9 +58,13 @@
           cover.append(...entry.photos.slice(0, 3).map(photo => image(photo)), el('span', 'photo-badge', `${entry.photos.length}张`));
           link.append(cover);
         }
-        const text = el('div', 'album-card-copy'), meta = el('div', 'album-meta'); meta.append(el('time', '', dateLabel(J.entryDay(entry))));
-        if (entry.mood) meta.append(moodLabel(entry.mood));
-        text.append(meta, el('h2', '', entry.title || (entry.note ? entry.note.split('\n')[0].slice(0, 36) : '留住这一刻')));
+        const text = el('div', 'album-card-copy');
+        const meta = el('div', 'album-meta');
+        meta.append(el('time', '', dateLabel(J.entryDay(entry))));
+        const titleRow = el('div', 'album-card-title');
+        titleRow.append(el('h2', '', entry.title || (entry.note ? entry.note.split('\n')[0].slice(0, 36) : '留住这一刻')));
+        if (entry.mood) titleRow.append(moodLabel(entry.mood));
+        text.append(meta, titleRow);
         if (entry.note) text.append(el('p', 'album-excerpt', entry.note));
         const readMore = el('span', 'album-read-more', '阅读日记'); readMore.append(icon('arrow-right')); text.append(readMore);
         link.append(text); grid.append(link);

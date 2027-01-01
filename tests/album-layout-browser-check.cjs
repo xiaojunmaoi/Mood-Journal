@@ -17,6 +17,18 @@ for(const width of [320,390,430,640,768,960,1024,1440,1912]){
  run('set','viewport',String(width),'1000');
  check(ev(`(()=>{const list=document.querySelector('#album-list').getBoundingClientRect(),cards=[...document.querySelectorAll('.album-card')];return document.documentElement.scrollWidth<=innerWidth && cards.every((c,i)=>{const r=c.getBoundingClientRect(),last=cards[i-1]?.getBoundingClientRect();return Math.abs(r.width-list.width)<2&&(!last||r.top>=last.bottom+15)})})()`),`each diary owns a full row without overflow at ${width}px`);
  check(ev(`(()=>{const cards=[...document.querySelectorAll('.album-card')];return cards.every(c=>{const r=c.getBoundingClientRect(),copy=c.querySelector('.album-card-copy').getBoundingClientRect(),media=c.querySelector('.album-cover')?.getBoundingClientRect();return copy.left>=r.left-1&&copy.right<=r.right+1&&copy.bottom<=r.bottom+1&&(!media||(innerWidth<=960?copy.top>=media.bottom:copy.left>=media.right))})})()`),`photos, long title, mood and text stay in their own record at ${width}px`);
+ check(ev(`(() => {
+   const cards = [...document.querySelectorAll('.album-card')];
+   return cards.every((card, index) => {
+     const mood = card.querySelector('.mini-mood');
+     if (index === 3) return !mood;
+     const title = card.querySelector('h2').getBoundingClientRect();
+     const date = card.querySelector('time').getBoundingClientRect();
+     const badge = mood?.getBoundingClientRect();
+     return Boolean(badge && badge.top >= date.bottom && title.right <= badge.left &&
+       Math.abs((title.top + title.bottom) / 2 - (badge.top + badge.bottom) / 2) <= 1);
+   });
+ })()`),`mood badges align with the title below the date at ${width}px`);
  check(ev(`(()=>{return [...document.querySelectorAll('.album-cover')].every(c=>{const r=c.getBoundingClientRect(),imgs=[...c.querySelectorAll('img')].map(i=>i.getBoundingClientRect());return Math.abs(r.width/r.height-(imgs.length===1?1.5:2))<.03 && imgs.every((p,i)=>p.width>0&&p.height>0&&p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom&&imgs.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))})})()`),`single/pair/collage geometry is stable at ${width}px`);
 }
 check(ev('getComputedStyle(document.querySelector(".text-entry .album-excerpt")).display!=="none"'),'text-only diary keeps its own visible excerpt');
