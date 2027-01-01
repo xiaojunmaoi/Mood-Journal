@@ -151,7 +151,6 @@
     page = next;
     const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next;
     const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['editor', 'entry'].includes(surface) ? 'album' : surface;
-    $('#demo-toggle').disabled = surface === 'editor' || surface === 'drink-editor';
     document.body.dataset.surface = surface;
     $$('.page').forEach(section => { section.hidden = section.id !== `page-${surface}`; });
     $$('.main-nav a').forEach(link => { const active = link.dataset.page === nav; link.classList.toggle('active', active); if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); });
@@ -173,7 +172,6 @@
     editingId = drafts[demo ? 'demo' : 'personal'].editingId || null;
     if (editingId && !data().some(entry => entry.id === editingId)) editingId = null;
     $('#demo-banner').hidden = !demo;
-    $('#demo-toggle span').textContent = demo ? '退出示例' : '查看示例';
     setForm(drafts[demo ? 'demo' : 'personal']);
     updateSuggestion(J.recommend({ mood: selectedMood || 3, tags: tagsSelected() }));
     renderData(); toast(demo ? '进入示例手帐，不影响个人记录' : '已回到你的手帐');
@@ -262,7 +260,7 @@
   buildForm(); setForm();
   $('#mood-form').addEventListener('submit', saveEntry);
   $('#cancel-edit').addEventListener('click', () => { editingId = null; setForm(); toast('已取消编辑，原记录没有改变。'); });
-  $('#demo-toggle').addEventListener('click', toggleDemo); $('#demo-exit').addEventListener('click', toggleDemo);
+  $('#demo-exit').addEventListener('click', toggleDemo);
   $$('[data-goto]').forEach(control => control.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

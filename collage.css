@@ -82,8 +82,6 @@ h1 { font-size: clamp(30px, 3.5vw, 46px); letter-spacing: -.025em; }
 .header-actions > :is(a, button) { min-height: 44px; font-size: 14px; }
 .header-actions > a { background: var(--soft); border-radius: 12px; }
 .header-actions > a[aria-current] { font-weight: 700; text-decoration: none; }
-.demo-toggle > .icon:first-child { width: 18px; height: 18px; }
-.demo-toggle > .icon:last-child { display: none; }
 .notice { margin-left: var(--sidebar); }
 .demo-banner { background: var(--soft); font-size: 14px; }
 .app-layout { display: block; margin-left: var(--sidebar); }
@@ -651,7 +649,6 @@ body[data-account-view=session] .account-status:not(:empty) { margin: 0 0 12px; 
   .brand { font-size: 24px; }
   .header-actions { flex-direction: row; align-items: center; margin: 0; gap: 9px; }
   .header-actions > a { padding-inline: 10px; }
-  .demo-toggle > .icon:first-child { width: 15px; }
   .main-nav {
     position: fixed; z-index: 11; inset: auto 0 0;
     min-height: calc(var(--mobile-nav) + env(safe-area-inset-bottom));

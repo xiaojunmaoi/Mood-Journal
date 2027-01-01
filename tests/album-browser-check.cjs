@@ -55,11 +55,12 @@ require('node:fs').writeFileSync('output/album-backup-fixture.json',JSON.stringi
 route('#album'); run('click','#album-backup'); run('upload','#backup-input',path.resolve('output/album-backup-fixture.json')); wait("document.querySelector('#backup-status').textContent.includes('将新增')");
 check(ev("document.querySelector('#confirm-import').hidden"), 'restoring same backup previews duplicates and avoids overwrites');
 run('click','[data-close=backup-dialog]');
-run('click','#demo-toggle'); wait("document.querySelectorAll('.album-cover').length>=3");
+route('#drinks'); run('click','.drinks-empty .text-button'); route('#album');
+wait("document.querySelectorAll('.album-cover').length>=3");
 check(count()===savedCount,'demo does not write personal entries');
 route('#write'); wait("document.querySelector('#editor-title').value===''"); run('fill','#editor-body','只在示例出现'); run('click','#editor-save'); wait("location.hash.startsWith('#entry/')");
 check(count()===savedCount,'saving a sample remains isolated');
-run('click','#demo-toggle'); route('#album'); check(!run('get','text','#album-list').includes('只在示例出现'),'example text never appears in personal album');
+run('click','#demo-exit'); route('#album'); check(!run('get','text','#album-list').includes('只在示例出现'),'example text never appears in personal album');
 route(`#entry/${id}`); run('click','.entry-menu summary'); run('click','#detail-delete'); run('click','[data-close=album-delete-dialog]'); check(count()===savedCount,'cancel deletion keeps record');
 run('set','viewport','320','844'); run('click','#detail-delete'); check(ev('(()=>{const b=document.querySelector("#album-delete-confirm"),r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()'),'mobile delete confirmation is fully visible and receives pointer'); run('click','#album-delete-confirm'); wait("location.hash==='#album'"); check(count()===savedCount-1,'confirmed deletion removes chosen diary');
 // Restore missing record from complete backup, then verify binary pictures.

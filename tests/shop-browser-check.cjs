@@ -38,7 +38,9 @@ route('#drinks'); run('click','[data-drink-filter=recipe]'); check(ev('document.
 run('click','[data-drink-filter=all]');
 const bundle=ev('DrinkStore.exportData()'); fs.writeFileSync('output/drinks-backup-fixture.json',JSON.stringify(bundle));
 run('click','#drinks-backup'); run('upload','#drinks-backup-input',path.resolve('output/drinks-backup-fixture.json')); wait('document.querySelector("#drinks-backup-status").textContent.includes("将新增")'); check(ev('document.querySelector("#drinks-import-confirm").hidden'),'backup duplicate detection avoids replacing records'); run('click','[data-close=drinks-backup-dialog]');
-run('click','#demo-toggle'); wait('document.querySelectorAll(".drink-card").length===3');
+run('click','[data-drink-filter=recipe]'); run('click','.drinks-empty .text-button');
+run('click','[data-drink-filter=all]');
+wait('document.querySelectorAll(".drink-card").length===3');
 check(ev('DrinkStore.list().then(xs=>xs.length===1)'), 'demo catalog remains separate from personal data');
 run('set','viewport','1440','1024'); screenshot('shop-desktop');
 for(const width of [320,390,640,768,1024,1440,1920]){
@@ -51,7 +53,7 @@ for(const width of [320,390,640,768,1024,1440,1920]){
  route('#drinks');wait('!document.querySelector("#page-drinks").hidden');
 }
 run('set','viewport','1440','1024');route('#drink-write','drink-editor');wait('document.querySelector("#drink-cover-state").textContent.includes("已选择")');screenshot('shop-editor-desktop');route('#drinks');
-run('click','#demo-toggle');wait('document.querySelectorAll(".drink-card").length===1');route('#drink/'+encodeURIComponent(id),'drink-detail');
+run('click','#demo-exit');wait('document.querySelectorAll(".drink-card").length===1');route('#drink/'+encodeURIComponent(id),'drink-detail');
 run('click','#drink-detail-delete');run('click','#drink-delete-confirm');wait('location.hash==="#drinks"');check(ev('DrinkStore.list().then(xs=>xs.length===0)'),'delete affects only selected drink');
 run('click','#drinks-backup');run('upload','#drinks-backup-input',path.resolve('output/drinks-backup-fixture.json'));wait('!document.querySelector("#drinks-import-confirm").hidden');run('click','#drinks-import-confirm');wait('document.querySelector("#drinks-backup-status").textContent.includes("已新增 1 杯")');check(ev('DrinkStore.list().then(xs=>xs.length===1&&xs[0].photo.blob.size>0&&xs[0].crop.x===72)'),'backup restores photo and crop');run('click','[data-close=drinks-backup-dialog]');
 check(!run('errors').trim(),'no browser runtime errors');

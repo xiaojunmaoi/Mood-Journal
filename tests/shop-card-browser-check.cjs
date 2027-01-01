@@ -7,6 +7,15 @@ const check=(v,m)=>{assert(v,m);console.log('PASS '+m)};
 const shot=n=>{ev('Promise.all([...document.images].filter(i=>i.offsetWidth).map(i=>i.decode().catch(()=>{}))).then(()=>true)');run('screenshot','output/'+n+'.png')};
 execFileSync(bin,['--session',session,'open',base+'/#drinks'],{stdio:'ignore',timeout:30000});wait('typeof DrinkStore!=="undefined"');
 check(ev('DrinkStore.list().then(a=>a.length===0)'),'test profile is separate and initially empty');
+wait('document.querySelector(".drinks-empty .text-button")');
+run('click','.drinks-empty .text-button');
+wait('!document.querySelector("#demo-banner").hidden && document.querySelectorAll(".drink-card").length===3');
+for(const [w,h,name]of [[1600,1000,'shop-v132-desktop'],[390,844,'shop-v132-mobile']]){
+ run('set','viewport',String(w),String(h));ev('scrollTo(0,0);true');shot(name);
+ if(w===390){ev('document.querySelector(".drinks-grid").scrollIntoView({block:"start"});scrollBy(0,-20);true');shot('shop-v132-mobile-cards')}
+}
+run('click','#demo-exit');
+wait('document.querySelector("#demo-banner").hidden');
 ev(`(async()=>{
  const photo=async(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.fillStyle='#d9dfcb';ctx.fillRect(0,0,w,h);ctx.fillStyle='#b9654b';ctx.fillRect(0,0,w,18);ctx.fillRect(0,h-18,w,18);return PhotoTools.normalize(new File([await new Promise(r=>c.toBlob(r,'image/png'))],'edges.png',{type:'image/png'}))};
  await DrinkStore.save({id:'card-portrait',name:'竖图完整显示',photo:await photo(400,900),tags:'清爽、柑橘、花香、草本',ingredients:'金酒 30 ml\\n汤力水 120 ml\\n青柠 2 片',kind:'recipe'},'test');
@@ -40,11 +49,6 @@ check(ev('document.querySelector("#drink-detail-name").textContent==="竖图完�
 ev('location.hash="#drinks";true');wait('document.body.dataset.surface==="drinks" && document.querySelectorAll(".drink-card").length===3');ev('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
 ev('scrollTo(0,0);true');run('click','[data-drink-filter=recommendation]');wait('document.querySelectorAll(".drink-card").length===1');check(ev('document.querySelectorAll(".drink-card").length===1'),'recommendation filter still works');
 run('click','[data-drink-filter=all]');
-run('click','#demo-toggle');wait('!document.querySelector("#demo-banner").hidden && document.querySelectorAll(".drink-card").length===3');
-for(const [w,h,name]of [[1600,1000,'shop-v132-desktop'],[390,844,'shop-v132-mobile']]){
- run('set','viewport',String(w),String(h));ev('scrollTo(0,0);true');shot(name);
- if(w===390){ev('document.querySelector(".drinks-grid").scrollIntoView({block:"start"});scrollBy(0,-20);true');shot('shop-v132-mobile-cards')}
-}
 fs.writeFileSync('output/shop-v132-layout-report.json',JSON.stringify(report,null,2));
 check(!run('errors').trim(),'no browser errors');
 console.log('Recipe card checks passed');
