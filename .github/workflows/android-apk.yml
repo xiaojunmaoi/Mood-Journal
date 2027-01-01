@@ -7,6 +7,10 @@ on:
         description: Build the Android and PC sync preview
         type: boolean
         default: false
+      local_signing:
+        description: Build an unsigned sync APK for signing on the release machine
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,7 +75,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Build and verify signed sync APK
-        if: ${{ inputs.sync_preview }}
+        if: ${{ inputs.sync_preview && !inputs.local_signing }}
         env:
           SYNC_KEYSTORE_BASE64: ${{ secrets.ANDROID_SYNC_KEYSTORE_BASE64 }}
           ANDROID_SYNC_STORE_PASSWORD: ${{ secrets.ANDROID_SYNC_STORE_PASSWORD }}
@@ -94,10 +98,30 @@ jobs:
           cd sync-apk-output
           sha256sum xinqing-1.4.0-sync-preview.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.1
-        if: ${{ inputs.sync_preview }}
+        if: ${{ inputs.sync_preview && !inputs.local_signing }}
         with:
           name: xinqing-1.4.0-sync-preview
           path: sync-apk-output/
           retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - name: Build sync APK for local signing
+        if: ${{ inputs.sync_preview && inputs.local_signing }}
+        run: |
+          chmod +x android/gradlew
+          android/gradlew -p android assembleSyncPreview -PunsignedSyncPreview=true --no-daemon
+          mkdir -p unsigned-sync-apk
+          apk=unsigned-sync-apk/xinqing-1.4.0-sync-unsigned.apk
+          cp android/app/build/outputs/apk/syncPreview/app-syncPreview-unsigned.apk "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > unsigned-sync-apk/package-info.txt
+          python3 scripts/verify-apk.py "$apk" --sync-preview
+          cd unsigned-sync-apk
+          sha256sum xinqing-1.4.0-sync-unsigned.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7.0.1
+        if: ${{ inputs.sync_preview && inputs.local_signing }}
+        with:
+          name: xinqing-1.4.0-sync-unsigned
+          path: unsigned-sync-apk/
+          retention-days: 7
           if-no-files-found: error
           compression-level: 0

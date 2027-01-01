@@ -18,6 +18,7 @@ android {
         }
     }
     def syncKeystore = System.getenv('ANDROID_SYNC_KEYSTORE')
+    def unsignedSyncPreview = providers.gradleProperty('unsignedSyncPreview').orNull == 'true'
     signingConfigs {
         if (syncKeystore) {
             syncPreview {
@@ -45,7 +46,11 @@ android {
             applicationIdSuffix ".sync.preview"
             matchingFallbacks = ['release']
             manifestPlaceholders = [appLabel: "心晴·同步内测"]
-            signingConfig = syncKeystore ? signingConfigs.syncPreview : signingConfigs.debug
+            if (unsignedSyncPreview) {
+                signingConfig = null
+            } else {
+                signingConfig = syncKeystore ? signingConfigs.syncPreview : signingConfigs.debug
+            }
         }
     }
 }
