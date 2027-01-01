@@ -384,17 +384,17 @@ body[data-surface=editor] .app-layout { margin-left: 0; }
 .shop-page .care-grid { gap: 15px; margin-top: 18px; }
 .care-grid .activity-card {
   display: flex; align-items: flex-start; flex-direction: column;
-  gap: 9px; padding: 158px 20px 20px; position: relative; isolation: isolate; overflow: hidden;
+  gap: 9px; padding: 17px 19px 19px;
   background: var(--card); border: 0; border-radius: var(--card-radius); box-shadow: var(--card-shadow);
 }
-.care-grid .activity-card::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 140px; background: var(--activity-cover) center / cover;
+.activity-cover {
+  display: block; width: 100%; height: clamp(137px, 14vw, 176px); object-fit: contain;
+  border-radius: 12px; margin-bottom: 8px; background: var(--paper);
 }
-.breathing-card { --activity-cover: url('assets/journal-demo-lake.webp'); }
-.noise-card { --activity-cover: url('assets/sound-ocean.webp'); }
-.walking-card { --activity-cover: url('assets/sound-forest.webp'); }
-.activity-card .activity-icon { display: none; }
+.breathing-card .activity-cover { object-fit: cover; object-position: center 47%; }
 .activity-card .eyebrow { color: var(--accent); }
+.care-grid .activity-card h2 { margin: 0; }
+.care-grid .activity-card > p:not(.eyebrow) { margin-bottom: 8px; color: var(--muted); }
 .care-grid .activity-card .button { margin-top: auto; min-width: 0; max-width: 100%; }
 .care-grid .activity-card > p, .sound-preview { font-size: .9375rem; }
 .sound-preview { display: flex; flex-wrap: wrap; gap: 8px 13px; margin: 0; color: var(--muted); }
@@ -603,8 +603,7 @@ body[data-account-view=auth] .account-card h1 { text-align: left; margin: 0; }
   .home-trend .chart-empty { inset: 0; padding: 0; }
   .home-trend .chart-empty > p { font-size: .8125rem; }
   .home-care { --care-page-height: 256px; }
-  .care-grid .activity-card { padding: 133px 17px 16px; }
-  .care-grid .activity-card::before { height: 119px; }
+  .care-grid .activity-card { padding: 13px 15px 15px; }
   .drink-editor-bottom { bottom: calc(var(--mobile-nav) + env(safe-area-inset-bottom)); }
   :is(.review-tabs, .shop-tabs) a .icon { width: 18px; height: 18px; }
   .entry-menu summary, .detail-toolbar .text-button { min-height: 44px; }
