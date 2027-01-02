@@ -53,7 +53,7 @@ Android 在 GitHub Actions 运行 **Android APK**，勾选 `sync_preview`。固�
 - `ANDROID_SYNC_KEY_ALIAS`
 - `ANDROID_SYNC_KEY_PASSWORD`
 
-工作流输出 `xinqing-1.4.0-sync-preview.apk`、签名和 SHA256。同步包的包名为 `com.xiaojunmaoi.xinqing.sync.preview`。
+工作流输出 `xinqing-1.4.1-sync-preview.apk`、签名和 SHA256。同步包的包名为 `com.xiaojunmaoi.xinqing.sync.preview`。
 
 签名密钥保留在发布机时，同时勾选 `sync_preview` 和 `local_signing`。工作流输出待签名的 APK。用原有同步版签名密钥在发布机签名并通过 `apksigner verify` 后，再分发安装包。
 

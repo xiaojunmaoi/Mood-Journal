@@ -168,6 +168,46 @@
     renderData();
   }
   function goto(next) { if (next === 'write') writeReturn = page === 'today' ? 'today' : 'album'; if (location.hash === `#${next}`) changePage(next); else location.hash = next; window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function bindSectionSwipe() {
+    const sections = $$('.main-nav a[data-page]').map(link => link.dataset.page);
+    const content = $('#main');
+    const mobile = matchMedia('(max-width: 740px), (hover: none) and (pointer: coarse)');
+    const localControls = 'a, button, input, select, textarea, label, summary, [contenteditable], .album-row, #home-care-stage, .chart-wrap';
+    let swipe = null;
+
+    window.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch') return;
+      swipe = null;
+      if (!event.isPrimary || !mobile.matches || !content.contains(event.target) ||
+          event.target.closest(localControls) || $('dialog[open]')) return;
+
+      const index = sections.indexOf(page === 'drinks' ? 'care' : page);
+      const width = document.documentElement.clientWidth;
+      // Leave the edges available for the phone's back gesture.
+      if (index < 0 || event.clientX < 24 || event.clientX > width - 24) return;
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, index, page, hash: location.hash };
+    });
+    window.addEventListener('pointermove', event => {
+      if (event.pointerId !== swipe?.id) return;
+      const vertical = Math.abs(event.clientY - swipe.y);
+      if (vertical > 16 && vertical >= Math.abs(event.clientX - swipe.x)) swipe = null;
+    });
+    window.addEventListener('pointercancel', event => {
+      if (event.pointerId === swipe?.id) swipe = null;
+    });
+    window.addEventListener('pointerup', event => {
+      if (event.pointerId !== swipe?.id) return;
+      const start = swipe;
+      swipe = null;
+      if (page !== start.page || location.hash !== start.hash || $('dialog[open]') ||
+          window.getSelection()?.isCollapsed === false) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const next = sections[start.index + (dx < 0 ? 1 : -1)];
+      if (next) goto(next);
+    });
+  }
   function toggleDemo() {
     if (['editor', 'drink-editor'].includes(document.body.dataset.surface)) { toast('先保存或退出当前编辑，再切换示例。'); return; }
     drafts[demo ? 'demo' : 'personal'] = { mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, editingId };
@@ -270,6 +310,7 @@
     goto(control.dataset.goto);
   }));
   window.addEventListener('hashchange', () => changePage(location.hash.slice(1)));
+  bindSectionSwipe();
   $('.skip-link').addEventListener('click', event => { event.preventDefault(); $('#main').focus(); $('#main').scrollIntoView(); });
   let resizeTimeout; window.addEventListener('resize', () => { clearTimeout(resizeTimeout); resizeTimeout = setTimeout(renderData, 100); });
   $$('[data-activity]').forEach(button => button.addEventListener('click', () => openActivity(button.dataset.activity)));

@@ -679,6 +679,11 @@ body[data-account-view=session] .account-status:not(:empty) { margin: 0 0 12px; 
   .home-trend .chart-wrap { flex: none; }
 }
 
+@media (max-width: 740px), (hover: none) and (pointer: coarse) {
+  body:is([data-surface=today], [data-surface=album], [data-surface=review], [data-surface=care], [data-surface=drinks])
+  .app-layout > main { touch-action: pan-y pinch-zoom; }
+}
+
 @media (max-width: 740px) {
   :root { --sidebar: 0px; --mobile-nav: 60px; }
   body { font-size: 15px; }
