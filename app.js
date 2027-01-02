@@ -7,7 +7,7 @@
   const icon = name => { const img = el('img'); img.src = `assets/icons/${name}.svg`; img.alt = ''; return img; };
   const ENTRY_KEY = 'xinqing.entries.v1', CARE_KEY = 'xinqing.care.v1';
   let entries = [], careLogs = [], demo = false, demoEntries = [...window.AlbumUI.examples(), ...J.examples()], demoCare = [], editingId = null, deletingId = null;
-  let selectedMood = 0, page = 'today', toastTimeout;
+  let selectedMood = 0, page = 'today', toastTimeout, quickEntryId;
   let rawCorrupt = null, album, shop, sync, readyPromise, storageReady = false, writeReturn = 'album';
   const drafts = { personal: { mood: 0, tags: [], note: '' }, demo: { mood: 4, tags: ['工作'], note: '' } };
   const quickDrafts = new Map();
@@ -16,6 +16,8 @@
   let activity = null, activityTimer = null;
   const care = window.CareUI.create();
   const trend = window.TrendUI.create({ data, isDemo: () => demo });
+  const moodDialog = $('#mood-dialog'), moodDetailsForm = $('#mood-details-form');
+  const closeMoodDialog = $('#close-mood-dialog'), confirmMoodSave = $('#confirm-mood-save'), moodSaveError = $('#mood-save-error');
 
   function warning(message) { $('#storage-warning').textContent = message; $('#storage-warning').hidden = false; }
   try {
@@ -61,33 +63,85 @@
       const wrapper = el('label', 'tag-chip');
       const input = el('input'); input.type = 'checkbox'; input.value = tag;
       wrapper.append(input, el('span', '', tag)); $('#tag-options').append(wrapper);
-      input.addEventListener('change', () => updateSuggestion(J.recommend({ mood: selectedMood || 3, tags: tagsSelected() })));
+      input.addEventListener('change', () => {
+        updateMoodDetails();
+        updateSuggestion(J.recommend({ mood: selectedMood || 3, tags: tagsSelected() }));
+      });
     });
-    $('#journal-note').addEventListener('input', updateCounter);
+    $('#journal-note').addEventListener('input', updateMoodDetails);
   }
-  function updateCounter() { $('#note-count').textContent = `${$('#journal-note').value.length} / 500`; }
+  function updateMoodDetails() {
+    const note = $('#journal-note').value;
+    $('#note-count').textContent = `${note.length} / 500`;
+    confirmMoodSave.textContent = editingId ? '保存修改' : note.trim() || tagsSelected().length ? '保存记录' : '仅保存心情';
+  }
   function setForm(entry = { mood: 0, tags: [], note: '' }) {
+    quickEntryId = undefined;
     selectedMood = entry.mood;
     $$('#mood-options input').forEach(input => { input.checked = Number(input.value) === entry.mood; });
     $$('#tag-options input').forEach(input => { input.checked = entry.tags.includes(input.value); });
     $('#journal-note').value = entry.note;
-    updateCounter(); $('#form-error').hidden = true; $('#save-success').hidden = true;
+    updateMoodDetails(); $('#form-error').hidden = true; $('#save-success').hidden = true;
     $('#save-entry').textContent = editingId ? '保存修改' : '保存心情';
-    $('#quick-extras').open = Boolean(editingId || entry.note || (!demo && entry.tags.length));
     $('#cancel-edit').hidden = !editingId;
     updateSuggestion(entry.mood || entry.tags.length ? J.recommend(entry) : null);
   }
+  function syncMoodViewport() {
+    const viewport = window.visualViewport;
+    if (!moodDialog.open || !viewport) return;
+    moodDialog.style.setProperty('--mood-viewport-height', `${viewport.height}px`);
+    moodDialog.style.setProperty('--mood-viewport-bottom', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+  }
+  function openMoodDetails(event) {
+    event.preventDefault();
+    if (moodDialog.open || confirmMoodSave.disabled) return;
+    if (!selectedMood) {
+      $('#form-error').textContent = '先选一个最贴近此刻的心情吧。';
+      $('#form-error').hidden = false;
+      $('#mood-options input').focus();
+      return;
+    }
+    $('#record-mood-face').dataset.moodFace = selectedMood;
+    $('#record-mood-label').textContent = J.moods[selectedMood - 1];
+    moodSaveError.hidden = true;
+    moodDialog.showModal();
+    moodDialog.scrollTop = 0;
+    syncMoodViewport();
+  }
+  function dismissMoodDetails() {
+    if (!confirmMoodSave.disabled) moodDialog.close();
+  }
+  function setMoodSaving(saving) {
+    closeMoodDialog.disabled = saving;
+    for (const control of moodDetailsForm.elements) control.disabled = saving;
+  }
+  function sameJournal(context) { return context.owner === journalScope && context.demo === demo; }
   async function saveEntry(event) {
     event.preventDefault();
-    if ($('#save-entry').disabled) return;
-    let entry;
-    try {
-      const existing = editingId ? data().find(e => e.id === editingId) : null;
-      entry = J.createEntry({ id: existing?.id, date: existing?.date, mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value });
-    } catch (error) { $('#form-error').textContent = error.message; $('#form-error').hidden = false; $('#mood-options input').focus(); return; }
+    if (!moodDialog.open || confirmMoodSave.disabled) return;
+    const context = { owner: journalScope, demo };
+    const existing = editingId ? data().find(e => e.id === editingId) : null;
     const wasEditing = Boolean(editingId);
-    $('#save-entry').disabled = true;
-    try { await saveRecord(entry); } catch (error) { warning(`未能保存：${error.message} 输入已保留，请重试。`); return; } finally { $('#save-entry').disabled = false; }
+    moodSaveError.hidden = true;
+    setMoodSaving(true);
+    let entry, errorMessage;
+    try {
+      entry = J.createEntry({ id: existing?.id || quickEntryId, date: existing?.date, mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value });
+      quickEntryId = entry.id;
+      await saveRecord(entry, undefined, existing?.syncVersion, context);
+    } catch (error) {
+      errorMessage = `未能保存：${error.message} 输入已保留，请重试。`;
+    } finally {
+      setMoodSaving(false);
+    }
+    if (!sameJournal(context)) return;
+    if (errorMessage) {
+      moodSaveError.textContent = errorMessage;
+      moodSaveError.hidden = false;
+      if (moodDialog.open) confirmMoodSave.focus();
+      return;
+    }
+    moodDialog.close();
     editingId = null; setForm(); updateSuggestion(J.recommend(entry)); renderData();
     $('#save-success').textContent = demo ? '示例已更新，个人手帐没有改变。' : wasEditing ? '修改已保存。每一种感受，都值得被认真对待。' : '已记下你的感受。现在，给自己留一点时间吧。';
     $('#save-success').hidden = false;
@@ -100,6 +154,7 @@
   async function refreshRecords() { if (storageReady) entries = await window.JournalStore.list(); renderData(); }
   async function changeJournalScope(owner) {
     if (owner !== journalScope) {
+      moodDialog.close();
       if (!demo) drafts.personal = { mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, editingId };
       quickDrafts.set(journalScope, drafts.personal);
       drafts.personal = quickDrafts.get(owner) || { mood: 0, tags: [], note: '' };
@@ -111,8 +166,9 @@
     }
     await refreshRecords();
   }
-  async function saveRecord(entry, draftKey, expectedVersion) {
+  async function saveRecord(entry, draftKey, expectedVersion, context) {
     await readyPromise;
+    if (context && !sameJournal(context)) throw new Error('当前手帐已切换，请重新打开补充记录。');
     let id = entry.id;
     if (demo) { demoEntries = data().some(e => e.id === entry.id) ? data().map(e => e.id === entry.id ? entry : e) : [...data(), entry]; }
     else {
@@ -126,7 +182,7 @@
   }
   async function removeRecord(id, expectedVersion, context) {
     await readyPromise;
-    if (context.owner !== journalScope || context.demo !== demo) {
+    if (!sameJournal(context)) {
       throw new Error('当前手帐已切换，请重新选择要删除的日记。');
     }
     if (demo) demoEntries = data().filter(e => e.id !== id);
@@ -150,7 +206,10 @@
     if (album && !await album.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     if (shop && !await shop.beforeLeave(next)) { history.replaceState(null, '', `#${page}`); return; }
     $('#save-success').hidden = true;
-    if (page === 'today' && next !== 'today') care.stopFocus();
+    if (page === 'today' && next !== 'today') {
+      moodDialog.close();
+      care.stopFocus();
+    }
     page = next;
     const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next;
     const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['editor', 'entry'].includes(surface) ? 'album' : surface;
@@ -210,6 +269,7 @@
   }
   function toggleDemo() {
     if (['editor', 'drink-editor'].includes(document.body.dataset.surface)) { toast('先保存或退出当前编辑，再切换示例。'); return; }
+    moodDialog.close();
     drafts[demo ? 'demo' : 'personal'] = { mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, editingId };
     demo = !demo;
     editingId = drafts[demo ? 'demo' : 'personal'].editingId || null;
@@ -301,7 +361,14 @@
   }
 
   buildForm(); setForm();
-  $('#mood-form').addEventListener('submit', saveEntry);
+  $('#mood-form').addEventListener('submit', openMoodDetails);
+  moodDetailsForm.addEventListener('submit', saveEntry);
+  closeMoodDialog.addEventListener('click', dismissMoodDetails);
+  moodDialog.addEventListener('cancel', event => {
+    if (confirmMoodSave.disabled) event.preventDefault();
+  });
+  window.visualViewport?.addEventListener('resize', syncMoodViewport);
+  window.visualViewport?.addEventListener('scroll', syncMoodViewport);
   $('#cancel-edit').addEventListener('click', () => { editingId = null; setForm(); toast('已取消编辑，原记录没有改变。'); });
   $('#demo-exit').addEventListener('click', toggleDemo);
   $$('[data-goto]').forEach(control => control.addEventListener('click', event => {
@@ -347,7 +414,8 @@
     window.Capacitor.registerPlugin('App').addListener('backButton', () => {
       const dialog = document.querySelector('dialog[open]');
       if (dialog) {
-        dialog.close();
+        if (dialog === moodDialog) dismissMoodDetails();
+        else dialog.close();
         return;
       }
       if (trend.closeMenus()) return;

@@ -109,8 +109,7 @@ body[data-surface=editor] .app-layout { margin-left: 0; }
   background: var(--card);
   box-shadow: var(--card-shadow);
 }
-#mood-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 10px 14px; min-width: 0; }
-#mood-form > :is(.mood-field, .form-error, .save-success) { grid-column: 1 / -1; }
+#mood-form { display: grid; align-content: space-between; gap: 10px; min-width: 0; }
 .mood-field { padding: 0; border: 0; min-width: 0; margin: 0; }
 .mood-field legend { font-size: 22px; font-weight: 700; margin-bottom: 23px; }
 .mood-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px; }
@@ -148,32 +147,11 @@ body[data-surface=editor] .app-layout { margin-left: 0; }
 .mood-face[data-mood-face="1"]::after { transform: rotate(180deg); top: 60%; }
 .mood-face:is([data-mood-face="2"], [data-mood-face="3"])::after { height: 2px; top: 61%; border-radius: 1px; }
 .mood-face[data-mood-face="5"]::after { background: currentColor; height: 22%; }
-.quick-extras { min-width: 0; align-self: center; }
-.quick-extras summary {
-  color: var(--accent); display: inline-flex; gap: 6px; align-items: center; cursor: pointer;
-  min-height: 44px;
-}
-.quick-extras summary::before { content: "＋"; }
-.quick-extras[open] summary::before { content: "−"; }
-.quick-extras[open] { grid-column: 1 / -1; }
-.quick-extras[open] + .form-actions { grid-column: 1 / -1; }
-.quick-extras .tag-field { margin: 10px 0 0; }
-.quick-extras .tag-field legend { font-family: var(--sans); font-size: 15px; margin-bottom: 9px; }
 .form-actions { display: flex; justify-content: flex-end; align-self: center; margin: 0; }
 #save-entry { min-width: clamp(112px, 13vw, 180px); }
 .tag-chip span, .entry-tags span, .drink-tags span { border-radius: 8px; color: var(--sage); background: var(--paper); border-color: var(--line); }
 .tag-chip span { min-height: 40px; display: grid; align-items: center; }
 .tag-chip input:checked + span { background: var(--soft); color: var(--accent); border-color: var(--accent); }
-.note-input { margin-top: 14px; }
-.note-input textarea {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 12px 32px;
-  font-size: 16px;
-  line-height: 1.55;
-}
-#note-count { right: 12px; bottom: 9px; background: none; color: var(--muted); }
 .privacy-note { color: var(--muted); font-size: 13px; }
 .today-board .journal-entry {
   display: grid;
@@ -515,6 +493,57 @@ dialog.photo-viewer, dialog.drink-image-dialog { background: #142b26; color: whi
 .dialog-close { background: var(--paper); }
 :is(#confirm-delete, #album-delete-confirm, #drink-delete-confirm) { background: #a2323a; }
 
+#mood-dialog {
+  width: 438px;
+  padding: 24px;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+#mood-dialog::backdrop { background: #263d349e; backdrop-filter: none; }
+.mood-dialog-heading { padding-right: 44px; }
+.mood-dialog-heading h2 { margin: 0 0 3px; font-size: 24px; }
+.mood-dialog-heading p { font-size: .875rem; color: var(--muted); }
+#mood-dialog .dialog-close { top: 13px; right: 13px; border-radius: 50%; background: transparent; }
+#mood-dialog .dialog-close img {
+  box-sizing: content-box; width: 14px; height: 14px; padding: 7px;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--paper);
+}
+.mood-dialog-selection {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 17px 0 18px; padding: 10px 12px; border-radius: 12px;
+  background: var(--soft); color: var(--muted); font-size: .875rem;
+}
+.mood-dialog-selection .mood-face { width: 34px; }
+.mood-dialog-selection strong { color: var(--ink); font-size: 1rem; }
+.mood-dialog-factors { margin: 0; min-width: 0; }
+.mood-dialog-factors legend { margin: 0 0 6px; font-size: .9375rem; font-weight: 700; }
+.mood-dialog-factors legend span { margin-left: 4px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.mood-dialog-factors .tag-options { gap: 6px; }
+.mood-dialog-factors .tag-chip { display: grid; align-items: center; min-height: 44px; margin: 0; }
+.mood-dialog-factors .tag-chip span {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; min-height: 34px; padding: 3px 8px; border-radius: 20px;
+  color: var(--ink); font-size: .8125rem; white-space: nowrap;
+}
+.mood-dialog-factors .tag-chip input:checked + span::after {
+  content: ""; width: 10px; height: 10px; background: currentColor;
+  mask: url('assets/icons/check.svg') center / contain no-repeat;
+}
+.mood-dialog-note { display: grid; gap: 6px; margin-top: 12px; }
+.mood-dialog-note > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mood-dialog-note label { font-size: .9375rem; font-weight: 700; }
+.mood-dialog-note #note-count { color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.mood-dialog-note textarea {
+  width: 100%; min-height: 82px; resize: vertical;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans);
+}
+.mood-dialog-note textarea::placeholder { color: var(--muted); }
+#mood-dialog .privacy-note { margin-top: 7px; font-size: .8125rem; }
+#mood-dialog .form-error { margin-top: 8px; }
+#mood-dialog .dialog-actions { margin-top: 16px; }
+#confirm-mood-save { min-height: 44px; min-width: 126px; }
+
 /* Panoramic account access */
 body[data-surface=account][data-account-view=auth] {
   background: #bed6e6;
@@ -743,6 +772,17 @@ body[data-account-view=session] .account-status:not(:empty) { margin: 0 0 12px; 
   :is(.review-tabs, .shop-tabs) a .icon { width: 18px; height: 18px; }
   .entry-menu summary, .detail-toolbar .text-button { min-height: 44px; }
   dialog:not(.photo-viewer, .drink-image-dialog) { padding: 23px 17px 19px; }
+  #mood-dialog {
+    position: fixed; inset: auto 0 var(--mood-viewport-bottom, 0px);
+    width: 100%; max-width: none; margin: 0;
+    max-height: calc(var(--mood-viewport-height, 100dvh) - 12px - env(safe-area-inset-top));
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius: var(--card-radius) var(--card-radius) 0 0;
+  }
+  #mood-dialog .dialog-close { top: 10px; right: 9px; }
+  .mood-dialog-selection { margin-block: 13px; }
+  .mood-dialog-factors .tag-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 6px; }
+  #confirm-mood-save { width: 100%; }
   #album-mood-options { gap: 3px; }
   body[data-surface=account][data-account-view=auth] .app-layout > main {
     display: block; padding: 0;

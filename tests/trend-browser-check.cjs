@@ -40,8 +40,12 @@ check(ev('document.querySelector("#review-chart").width>0'),'multi-year range re
 click('.main-nav [data-page=today]');wait('!document.querySelector("#page-today").hidden');choose('#page-today','30');
 click('#home-chart');check(ev('!document.querySelector("#page-today .chart-tooltip").hidden'),'click/tap reveals day information without hover');
 ev('document.querySelector("#home-chart").focus();true');run('press','Home');check(ev('document.querySelector("#page-today .chart-announcement").textContent.includes("2.0")'),'keyboard selects first recorded date');run('press','End');check(ev('document.querySelector("#page-today .chart-announcement").textContent.includes("3.0")'),'keyboard reaches latest daily mean');
-click('#mood-options .mood-choice:nth-child(2)');click('#quick-extras summary');run('fill','#journal-note','尚未提交的心情，返回后继续写。');click('#photo-journal-entry');wait('location.hash==="#write" && document.querySelector("#editor-heading").textContent.includes("新建")');click('#editor-cancel');wait('location.hash==="#today"');
-check(ev('document.querySelector("#journal-note").value.includes("尚未提交") && document.querySelector("#mood-options input:checked").value==="2"'),'photo editor cancel returns home and retains mood and unsaved text');
+click('#mood-options .mood-choice:nth-child(2)');click('#save-entry');wait('document.querySelector("#mood-dialog").open');
+run('fill','#journal-note','尚未提交的心情，返回后继续写。');click('#close-mood-dialog');
+click('#photo-journal-entry');wait('location.hash==="#write" && document.querySelector("#editor-heading").textContent.includes("新建")');click('#editor-cancel');wait('location.hash==="#today"');
+click('#save-entry');wait('document.querySelector("#mood-dialog").open');
+check(ev('document.querySelector("#journal-note").value.includes("尚未提交") && document.querySelector("#mood-options input:checked").value==="2"'),'closing the mood dialog and returning from the photo editor retains the mood and draft');
+click('#close-mood-dialog');
 for(const width of [320,390,430,640,768,960,1024,1440,1912]){
  run('set','viewport',String(width),'1000');
  wait('document.querySelector("#home-chart").width===Math.round(document.querySelector("#home-chart").clientWidth*devicePixelRatio)');
