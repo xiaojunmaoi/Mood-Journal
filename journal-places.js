@@ -50,23 +50,26 @@
     function pinIcon(group, photo) {
       const box = document.createElement('span');
       box.className = 'footprint-pin-face';
-      if (photo) {
+      const media = document.createElement('span');
+      media.className = 'footprint-pin-media';
+      const icon = document.createElement('img');
+      icon.alt = '';
+      icon.src = 'assets/icons/map-pin.svg';
+      icon.className = 'footprint-pin-symbol';
+      media.append(icon);
+      const src = photo && photoURL(photo);
+      if (src) {
         const image = document.createElement('img');
+        image.className = 'footprint-pin-photo';
         image.alt = '';
-        image.src = photoURL(photo);
+        image.src = src;
         image.addEventListener('error', () => image.remove(), { once: true });
-        box.append(image);
-      } else {
-        const icon = document.createElement('img');
-        icon.alt = '';
-        icon.src = 'assets/icons/map-pin.svg';
-        icon.className = 'footprint-pin-symbol';
-        box.append(icon);
+        media.append(image);
       }
       const count = document.createElement('span');
       count.className = 'footprint-pin-count';
       count.textContent = group.records.length;
-      box.append(count);
+      box.append(media, count);
       const active = selected?.place.id === group.place.id;
       box.classList.toggle('selected', active);
       return window.L.divIcon({ html: box, className: 'footprint-pin', iconSize: [54, 42], iconAnchor: [27, 42], tooltipAnchor: [0, 5] });

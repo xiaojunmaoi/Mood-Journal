@@ -42,4 +42,19 @@ ev('document.querySelector(".detail-photo:last-child").scrollIntoView({block:"ce
 run('open',base+'/#album');wait('document.querySelectorAll(".album-card").length===5');ev('scrollTo(0,0);true');run('click','[data-album-filter=photos]');wait('document.querySelectorAll(".album-card").length===4');check(ev('!document.querySelector(".text-entry")'),'photo filter excludes only text-only entries');run('click','[data-album-filter=all]');wait('document.querySelectorAll(".album-card").length===5');
 run('set','viewport','390','1000');ev('(async()=>{for(const i of document.querySelectorAll(".album-cover img")){i.scrollIntoView();await i.decode()}scrollTo(0,0);return true})()');run('screenshot','output/feed-after-mobile.png','--full');
 run('set','viewport','1440','1024');ev('scrollTo(0,0);true');run('screenshot','output/feed-after-desktop.png','--full');
+ev(`JournalStore.setPlace('layout-one', {id:'layout-map',name:'湖边',lat:30.24955,lng:120.14235}).then(()=>true)`);
+run('reload');
+wait(`document.querySelector('[data-entry-id="layout-one"] .journal-place-control')?.textContent.includes('湖边')`);
+run('click','[data-entry-id="layout-one"] .journal-place-control');
+wait(`document.querySelector('.footprint-pin-photo')?.naturalWidth > 800`);
+for(const width of [390,1440]) {
+ run('set','viewport',String(width),'1000');
+ check(ev(`(() => {
+   const photo = document.querySelector('.footprint-pin-photo');
+   const media = photo.parentElement;
+   return photo.offsetWidth === 48 && photo.offsetHeight === 36 &&
+     photo.offsetWidth === media.clientWidth && photo.offsetHeight === media.clientHeight &&
+     getComputedStyle(photo).objectFit === 'cover' && getComputedStyle(media).overflow === 'hidden';
+ })()`),`map photo stays inside its thumbnail at ${width}px`);
+}
 check(!run('errors').trim(),'no browser runtime errors');console.log('Album layout regression passed.');

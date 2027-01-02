@@ -103,11 +103,13 @@
 .footprint-view-switch button[aria-pressed=true] { color: white; background: var(--accent); }
 .footprint-view-switch button:disabled { opacity: .58; cursor: default; }
 .footprint-map-status { position: absolute; top: 62px; right: 10px; z-index: 900; max-width: calc(100% - 65px); margin: 0; padding: 6px 9px; border-radius: 7px; background: var(--card); color: var(--ink); font-size: .8rem; }
-.footprint-pin-face { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border: 3px solid white; border-radius: 10px; background: var(--soft); box-shadow: 0 2px 8px #0d302b5c; }
+.footprint-pin-face { position: relative; display: block; width: 100%; height: 100%; border: 3px solid white; border-radius: 10px; background: var(--soft); box-shadow: 0 2px 8px #0d302b5c; }
 .footprint-pin-face::after { content: ''; position: absolute; left: calc(50% - 4px); bottom: -6px; width: 8px; height: 8px; border-right: 2px solid white; border-bottom: 2px solid white; transform: rotate(45deg); background: var(--accent); }
 .footprint-pin-face.selected { border-color: var(--accent); }
-.footprint-pin-face > img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
-.footprint-pin-face > .footprint-pin-symbol { width: 21px; height: 21px; }
+.footprint-pin-media { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 7px; }
+/* Leaflet resets marker images to their intrinsic width. Size the cropped photo in its own frame. */
+.footprint-map .footprint-pin-media > .footprint-pin-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.footprint-map .footprint-pin-media > .footprint-pin-symbol { display: block; width: 21px; height: 21px; }
 .footprint-pin-count { position: absolute; inset: -9px -8px auto auto; border: 1px solid white; background: var(--accent); color: white; padding: 2px 5px; border-radius: 9px; min-width: 17px; text-align: center; font: 700 10px/1.1 var(--sans); }
 .footprint-cluster { display: grid; place-items: center; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 0 6px #21554632; background: var(--accent); color: white; font-size: 14px; font-weight: 700; }
 .footprint-pin-label { max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--accent); }

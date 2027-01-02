@@ -2,7 +2,7 @@
   "appId": "com.xiaojunmaoi.xinqing",
   "appName": "心晴",
   "webDir": "dist",
-  "appendUserAgent": "XinqingJournal/1.4.3 (+https://github.com/xiaojunmaoi/Mood-Journal)",
+  "appendUserAgent": "XinqingJournal/1.4.4 (+https://github.com/xiaojunmaoi/Mood-Journal)",
   "backgroundColor": "#faf6ee",
   "android": {
     "allowMixedContent": false,
