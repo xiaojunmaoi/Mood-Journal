@@ -407,9 +407,54 @@ body[data-surface=editor] .app-layout { margin-left: 0; }
 }
 :is(.album-filters, .drink-filters) button[aria-pressed=true] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
 .album-grid { gap: 14px; }
+.album-row { position: relative; isolation: isolate; min-width: 0; border-radius: var(--card-radius); }
 .album-card, .album-card.text-entry {
+  position: relative; z-index: 1;
   padding: 16px; gap: 24px; border: 0; border-radius: var(--card-radius);
   background: var(--card); box-shadow: var(--card-shadow);
+}
+.album-card.text-entry { min-height: 126px; }
+.album-card-copy { padding-inline-end: 44px; }
+.album-card-delete {
+  position: absolute; z-index: 2; inset: auto 8px 9px auto;
+  width: 44px; height: 44px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--muted);
+}
+.album-card-delete::before {
+  content: ""; display: block; width: 17px; height: 17px;
+  background: currentColor; mask: url("assets/icons/x.svg") center / contain no-repeat;
+}
+.album-card-delete:is(:hover, :focus-visible) { background: #faebed; color: #a2323a; }
+.album-swipe-delete { display: none; }
+#album-delete-name { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+@media (max-width: 740px), (hover: none) and (pointer: coarse) {
+  .album-row { overflow: clip; box-shadow: var(--card-shadow); --album-delete-width: 82px; }
+  .album-row .album-card {
+    touch-action: pan-y; user-select: none; box-shadow: none;
+    padding-block: 12px;
+    padding-inline-start: calc(16px + var(--album-swipe-offset, 0px));
+    transform: translateX(calc(-1 * var(--album-swipe-offset, 0px)));
+    transition: transform .18s ease-out, padding-inline-start .18s ease-out;
+  }
+  .album-row .album-card.text-entry { min-height: 110px; }
+  .album-row .album-card:focus-visible { outline-offset: -3px; }
+  .album-card-copy { padding-inline-end: 0; }
+  .album-card-delete:not(:focus-visible) { clip-path: inset(50%); }
+  .album-row.swipe-dragging .album-card { transition: none; }
+  .album-row.swipe-revealed .album-card { border-start-end-radius: 0; border-end-end-radius: 0; }
+  .album-swipe-delete {
+    position: absolute; inset: 0 0 0 auto; width: var(--album-delete-width);
+    display: grid; align-content: center; justify-items: center; gap: 6px;
+    border: 0; background: #b3353e; color: white; font-weight: 650;
+    opacity: 0; transition: opacity .15s ease-out;
+  }
+  .album-swipe-delete:disabled { opacity: 0; cursor: default; }
+  .album-row.swipe-revealed .album-swipe-delete { opacity: 1; }
+  .album-swipe-delete img { width: 20px; height: 20px; filter: brightness(0) invert(1); }
+  .album-swipe-delete:focus-visible { outline: 2px solid white; outline-offset: -5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .album-row .album-card, .album-swipe-delete { transition: none; }
 }
 .album-cover { background: var(--soft); padding: 5px; border: 0; border-radius: 15px; overflow: hidden; }
 .album-cover img, .detail-photos img { border-radius: 10px; }
@@ -425,7 +470,7 @@ body[data-surface=editor] .app-layout { margin-left: 0; }
 .drink-thumbnail, .drink-detail-picture, .drink-cover { border-radius: 13px; background: var(--paper); overflow: hidden; }
 .drink-card .drink-thumb, .drink-card-excerpt > p { color: var(--muted); }
 .drink-card-excerpt { border-color: var(--line); }
-.drink-card .drink-cta, .album-read-more { color: var(--accent); }
+.drink-card .drink-cta { color: var(--accent); }
 .drink-editor-layout, .drink-detail-layout { gap: 16px; padding: 0; border: 0; }
 .drink-fields { border: 0; }
 .drink-cover-editor { align-self: start; }

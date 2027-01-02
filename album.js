@@ -7,6 +7,7 @@
   const button = (label, cls, click) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', click); return b; };
   function face(mood) { const span = el('span', 'mood-face'); span.dataset.moodFace = String(mood); span.setAttribute('aria-hidden', 'true'); return span; }
   function moodLabel(mood) { const span = el('span', 'mini-mood'); if (mood) span.append(face(mood), document.createTextNode(J.moods[mood - 1])); return span; }
+  const entryTitle = entry => entry.title || (entry.note ? entry.note.split('\n')[0].slice(0, 36) : '留住这一刻');
   const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', weekday: 'short' }).replace(/(周|星期)/, ' · $1');
   function examples() {
     const files = ['lake', 'cafe', 'sunset'];
@@ -23,6 +24,13 @@
     let revision = 0, dirty = false, draftTimer, draftChain = Promise.resolve(), routeVersion = 0;
     let demoDrafts = new Map(), preview = [], previewIndex = 0, pendingImport = null, photoBatch;
     const urls = new Map();
+    const albumList = $('#album-list');
+    const swipeLayout = matchMedia('(max-width: 740px), (hover: none) and (pointer: coarse)');
+    const deleteDialog = $('#album-delete-dialog');
+    const confirmDelete = $('#album-delete-confirm');
+    const cancelDelete = $('#album-delete-cancel');
+    const deleteError = $('#album-delete-error');
+    let swipeRow = null, gesture = null, draggedRow = null, deleteTarget = null, deleting = false;
     function photoURL(photo) {
       if (photo.blob instanceof Blob) {
         const found = urls.get(photo.id);
@@ -43,14 +51,27 @@
     function renderAlbum() {
       const now = new Date(); $('#album-month').textContent = `${now.getFullYear()} · ${now.getMonth() + 1}月${api.isDemo() ? ' · 示例手帐' : ''}`;
       const all = J.sorted(api.data()).filter(entry => filter !== 'photos' || entry.photos?.length);
-      const grid = $('#album-list'); grid.replaceChildren();
+      const grid = albumList;
+      gesture = draggedRow = null;
+      setSwipeRow(null);
+      grid.replaceChildren();
       $('#album-backup').hidden = api.isDemo();
       $('#album-sync-status').hidden = api.isDemo();
       if (!all.length) {
         const empty = el('div', 'empty-state'); empty.append(icon('notebook'), el('h3', '', filter === 'photos' ? '还没有照片记录' : '有些日子，一张照片就能记住。'), el('p', '', '拍下生活，也留下一点当时的心情。'), button('记录第一个片刻', 'button outline', () => api.goto('write'))); grid.append(empty); return;
       }
+      const context = api.context();
       all.forEach(entry => {
+        const row = el('article', 'album-row');
+        row.dataset.entryId = entry.id;
+        const title = entryTitle(entry);
         const link = el('a', `album-card${entry.photos?.length ? '' : ' text-entry'}`); link.href = `#entry/${encodeURIComponent(entry.id)}`;
+        const cross = button('', 'icon-button album-card-delete', () => openDelete(entry, context));
+        cross.setAttribute('aria-label', `删除日记《${title}》`);
+        const swipe = button('', 'album-swipe-delete', () => openDelete(entry, context));
+        swipe.setAttribute('aria-label', `删除日记《${title}》`);
+        swipe.append(icon('trash'), el('span', '', '删除'));
+        swipe.disabled = true;
         if (entry.photos?.length) {
           const cover = el('div', 'album-cover');
           // Preview at most three photos from this diary; keep the complete ordered set in its detail.
@@ -62,15 +83,100 @@
         const meta = el('div', 'album-meta');
         meta.append(el('time', '', dateLabel(J.entryDay(entry))));
         const titleRow = el('div', 'album-card-title');
-        titleRow.append(el('h2', '', entry.title || (entry.note ? entry.note.split('\n')[0].slice(0, 36) : '留住这一刻')));
+        titleRow.append(el('h2', '', title));
         if (entry.mood) titleRow.append(moodLabel(entry.mood));
         text.append(meta, titleRow);
         if (entry.note) text.append(el('p', 'album-excerpt', entry.note));
-        const readMore = el('span', 'album-read-more', '阅读日记'); readMore.append(icon('arrow-right')); text.append(readMore);
-        link.append(text); grid.append(link);
+        link.append(text);
+        row.append(link, cross, swipe);
+        grid.append(row);
       });
       gcURLs();
     }
+    const swipeWidth = row => row.querySelector('.album-swipe-delete').offsetWidth;
+    function setSwipeOffset(row, offset) {
+      row.style.setProperty('--album-swipe-offset', `${offset}px`);
+      row.classList.toggle('swipe-revealed', offset > 0);
+    }
+    function setSwipeRow(row) {
+      if (swipeRow && swipeRow !== row) {
+        setSwipeOffset(swipeRow, 0);
+        swipeRow.querySelector('.album-swipe-delete').disabled = true;
+      }
+      swipeRow = row;
+      if (row) {
+        setSwipeOffset(row, swipeWidth(row));
+        row.querySelector('.album-swipe-delete').disabled = false;
+      }
+    }
+    function finishGesture() {
+      if (!gesture) return;
+      const { row } = gesture;
+      gesture = null;
+      row.classList.remove('swipe-dragging');
+      setSwipeOffset(row, swipeRow === row ? swipeWidth(row) : 0);
+    }
+    albumList.addEventListener('pointerdown', event => {
+      draggedRow = null;
+      const card = event.target.closest('.album-card');
+      if (!swipeLayout.matches || !card || !event.isPrimary || event.button !== 0) return;
+      const row = card.closest('.album-row');
+      if (swipeRow !== row) setSwipeRow(null);
+      gesture = { row, id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+    });
+    albumList.addEventListener('pointermove', event => {
+      if (gesture?.id !== event.pointerId) return;
+      const { row, x, y } = gesture;
+      const dx = x - event.clientX;
+      const dy = Math.abs(y - event.clientY);
+      if (!gesture.horizontal) {
+        if (dy > 8 && dy >= Math.abs(dx)) { finishGesture(); return; }
+        if (Math.abs(dx) < 8 || Math.abs(dx) <= dy) return;
+        gesture.horizontal = true;
+        row.classList.add('swipe-dragging');
+        row.setPointerCapture(event.pointerId);
+      }
+      const width = swipeWidth(row);
+      const offset = (swipeRow === row ? width : 0) + dx;
+      setSwipeOffset(row, Math.max(0, Math.min(width, offset)));
+    });
+    albumList.addEventListener('pointerup', event => {
+      if (gesture?.id !== event.pointerId) return;
+      const { row, x, horizontal } = gesture;
+      const wasOpen = row === swipeRow;
+      finishGesture();
+      if (!horizontal) return;
+      draggedRow = row;
+      const distance = x - event.clientX;
+      setSwipeRow((wasOpen ? distance > -32 : distance >= 32) ? row : null);
+    });
+    albumList.addEventListener('pointercancel', event => {
+      if (gesture?.id === event.pointerId) finishGesture();
+    });
+    albumList.addEventListener('lostpointercapture', event => {
+      // A touch starts with implicit capture on the link, before capture moves to the row.
+      if (gesture?.id === event.pointerId && gesture.row === event.target) finishGesture();
+    });
+    albumList.addEventListener('dragstart', event => { if (swipeLayout.matches) event.preventDefault(); });
+    albumList.addEventListener('click', event => {
+      const card = event.target.closest('.album-card');
+      const row = event.target.closest('.album-row');
+      if (card && event.detail && (row === draggedRow || row === swipeRow)) {
+        event.preventDefault();
+        if (row !== draggedRow) setSwipeRow(null);
+      }
+      draggedRow = null;
+    });
+    swipeLayout.addEventListener('change', () => { finishGesture(); setSwipeRow(null); });
+
+    function openDelete(entry, context) {
+      if (deleting || deleteDialog.open) return;
+      deleteTarget = { entry, context };
+      $('#album-delete-name').textContent = `《${entryTitle(entry)}》`;
+      deleteError.hidden = true;
+      deleteDialog.showModal();
+    }
+
     function showViewer(photos, index = 0) { preview = photos; previewIndex = index; paintViewer(); if (!$('#photo-viewer').open) $('#photo-viewer').showModal(); }
     function paintViewer() {
       const photo = preview[previewIndex]; if (!photo) return;
@@ -82,8 +188,10 @@
     function renderDetail() {
       const entry = api.data().find(x => x.id === currentId);
       if (!entry) { api.toast('这篇日记不存在或已被删除。'); api.goto('album'); return; }
+      const context = api.context();
+      $('#detail-delete').onclick = () => openDelete(entry, context);
       $('#detail-date').textContent = `${J.entryDay(entry).replaceAll('-', '.')} · ${dateLabel(J.entryDay(entry)).split('周')[1] ? `周${dateLabel(J.entryDay(entry)).split('周')[1]}` : ''}${api.isDemo() ? ' · 示例记录' : ''}`;
-      $('#detail-title').textContent = entry.title || (entry.note ? entry.note.split('\n')[0].slice(0, 36) : '留住这一刻');
+      $('#detail-title').textContent = entryTitle(entry);
       $('#detail-note').textContent = entry.note; $('#detail-note').hidden = !entry.note;
       $('#detail-photos').replaceChildren();
       (entry.photos || []).forEach((photo, i) => { const b = button('', 'detail-photo', () => showViewer(entry.photos, i)); b.setAttribute('aria-label', `查看第 ${i + 1} 张照片`); b.append(image(photo)); $('#detail-photos').append(b); });
@@ -205,6 +313,10 @@
       finally { saving = false; $('#editor-save').disabled = false; $('#editor-save').textContent = '保存'; }
     }
     async function beforeLeave(next) {
+      if (next !== active) {
+        if (deleting) return false;
+        if (deleteDialog.open) deleteDialog.close();
+      }
       if (!['write', 'edit'].includes(active.split('/')[0]) || next === active) return true;
       if (processing || saving) { api.toast('照片正在处理或保存，请稍等片刻。'); return false; }
       try { await flushDraft(); return true; } catch { return window.confirm('草稿未能保存。仍然离开会有丢失风险，确定离开吗？'); }
@@ -243,16 +355,34 @@
     $('#viewer-image').addEventListener('touchend', e => { if (touchX !== null) { const delta = e.changedTouches[0].clientX - touchX; if (Math.abs(delta) > 60) stepViewer(delta < 0 ? 1 : -1); } touchX = null; }, { passive: true });
     $('#photo-viewer').addEventListener('close', () => { preview = []; $('#viewer-image').removeAttribute('src'); gcURLs(); });
     $('#detail-edit').addEventListener('click', () => api.goto(`edit/${encodeURIComponent(currentId)}`));
-    let deletingVersion;
-    $('#detail-delete').addEventListener('click', () => {
-      deletingVersion = api.data().find(entry => entry.id === currentId)?.syncVersion;
-      $('#album-delete-error').hidden = true;
-      $('#album-delete-dialog').showModal();
-    });
-    $('#album-delete-confirm').addEventListener('click', async () => {
-      $('#album-delete-confirm').disabled = true;
-      try { await api.remove(currentId, deletingVersion); $('#album-delete-dialog').close(); api.goto('album'); api.toast('这篇日记已删除，相册原图不受影响。'); } catch (error) { $('#album-delete-error').textContent = error.message || '删除未完成，原记录已保留，请重试。'; $('#album-delete-error').hidden = false; }
-      finally { $('#album-delete-confirm').disabled = false; }
+    deleteDialog.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
+    confirmDelete.addEventListener('click', async () => {
+      if (deleting || !deleteTarget || !deleteDialog.open) return;
+      const { entry, context } = deleteTarget;
+      deleting = confirmDelete.disabled = cancelDelete.disabled = true;
+      deleteError.hidden = true;
+      try {
+        await api.remove(entry.id, entry.syncVersion, context);
+      } catch (error) {
+        deleteError.textContent = error.message || '删除未完成，原记录已保留，请重试。';
+        deleteError.hidden = false;
+        return;
+      } finally {
+        deleting = confirmDelete.disabled = cancelDelete.disabled = false;
+      }
+      deleteDialog.close();
+      deleteTarget = null;
+      if (active === 'album') {
+        const rows = [...albumList.querySelectorAll('.album-row')];
+        const index = rows.findIndex(row => row.dataset.entryId === entry.id);
+        renderAlbum();
+        const remaining = albumList.querySelectorAll('.album-card');
+        const next = remaining[Math.min(Math.max(0, index), remaining.length - 1)] || $('.album-new');
+        next.focus({ preventScroll: true });
+      } else {
+        api.goto('album');
+      }
+      api.toast('这篇日记已删除，相册原图不受影响。');
     });
     $('#album-backup').addEventListener('click', () => { $('#backup-status').textContent = ''; $('#confirm-import').hidden = true; pendingImport = null; $('#backup-dialog').showModal(); });
     $('#export-journal').addEventListener('click', async () => {

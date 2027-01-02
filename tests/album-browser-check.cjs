@@ -61,6 +61,13 @@ check(count()===savedCount,'demo does not write personal entries');
 route('#write'); wait("document.querySelector('#editor-title').value===''"); run('fill','#editor-body','只在示例出现'); run('click','#editor-save'); wait("location.hash.startsWith('#entry/')");
 check(count()===savedCount,'saving a sample remains isolated');
 run('click','#demo-exit'); route('#album'); check(!run('get','text','#album-list').includes('只在示例出现'),'example text never appears in personal album');
+const targetRow = `.album-row:has(a[href="#entry/${encodeURIComponent(id)}"])`;
+run('click',`${targetRow} .album-card-delete`);
+wait('document.querySelector("#album-delete-dialog").open');
+check(ev('document.querySelector("#album-delete-name").textContent.includes("相册集成测试")'),
+  'list delete confirmation names the selected diary');
+run('click','#album-delete-cancel');
+check(count()===savedCount && ev('location.hash==="#album"'), 'cancel from the album preserves records and stays in the list');
 route(`#entry/${id}`); run('click','.entry-menu summary'); run('click','#detail-delete'); run('click','[data-close=album-delete-dialog]'); check(count()===savedCount,'cancel deletion keeps record');
 run('set','viewport','320','844'); run('click','#detail-delete'); check(ev('(()=>{const b=document.querySelector("#album-delete-confirm"),r=b.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b})()'),'mobile delete confirmation is fully visible and receives pointer'); run('click','#album-delete-confirm'); wait("location.hash==='#album'"); check(count()===savedCount-1,'confirmed deletion removes chosen diary');
 // Restore missing record from complete backup, then verify binary pictures.

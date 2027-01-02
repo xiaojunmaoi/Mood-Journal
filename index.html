@@ -419,7 +419,16 @@
   <dialog id="drinks-backup-dialog" class="small-dialog" aria-labelledby="drinks-backup-title"><button type="button" class="icon-button dialog-close" data-close="drinks-backup-dialog" aria-label="关闭备份窗口"><img src="assets/icons/x.svg" alt=""></button><h2 id="drinks-backup-title">收好你的酒单</h2><p>备份包含配方、推荐、照片与裁剪位置。导入时只新增缺少的记录，不覆盖已有内容。与手帐日记分别备份。</p><div class="dialog-actions"><button type="button" id="drinks-export" class="button primary">导出备份</button><button type="button" id="drinks-import" class="button outline">导入备份</button></div><input type="file" id="drinks-backup-input" accept=".json,application/json" hidden><p id="drinks-backup-status" role="status"></p><button type="button" id="drinks-import-confirm" class="button primary" hidden>确认新增</button></dialog>
 
   <dialog id="photo-viewer" class="photo-viewer" aria-label="照片预览"><button type="button" class="icon-button viewer-close" data-close="photo-viewer" aria-label="关闭照片预览"><img src="assets/icons/x.svg" alt=""></button><img id="viewer-image" alt="日记照片"><div class="viewer-controls"><button type="button" id="viewer-prev" class="icon-button" aria-label="上一张照片"><img src="assets/icons/caret-left.svg" alt=""></button><p id="viewer-position" aria-live="polite"></p><button type="button" id="viewer-next" class="icon-button" aria-label="下一张照片"><img src="assets/icons/caret-right.svg" alt=""></button></div></dialog>
-  <dialog id="album-delete-dialog" class="small-dialog" aria-labelledby="album-delete-title"><h2 id="album-delete-title">删除这篇日记？</h2><p>文字和手帐中的照片副本会一起删除，手机相册原图不受影响。删除后无法撤销。</p><p id="album-delete-error" class="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button outline" data-close="album-delete-dialog">保留日记</button><button type="button" id="album-delete-confirm" class="button primary">确认删除</button></div></dialog>
+  <dialog id="album-delete-dialog" class="small-dialog" aria-labelledby="album-delete-title" aria-describedby="album-delete-name album-delete-description">
+    <h2 id="album-delete-title">删除这篇日记？</h2>
+    <p id="album-delete-name"></p>
+    <p id="album-delete-description">文字和手帐中的照片副本会一起删除，手机相册原图不受影响。删除后无法撤销。</p>
+    <p id="album-delete-error" class="form-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="album-delete-cancel" class="button outline" data-close="album-delete-dialog" autofocus>取消</button>
+      <button type="button" id="album-delete-confirm" class="button primary">确认删除</button>
+    </div>
+  </dialog>
   <dialog id="backup-dialog" class="small-dialog" aria-labelledby="backup-title"><button type="button" class="icon-button dialog-close" data-close="backup-dialog" aria-label="关闭备份窗口"><img src="assets/icons/x.svg" alt=""></button><h2 id="backup-title">好好收好这些日子</h2><p>备份包含已保存的日记文字、照片、日期与心情。草稿和关怀反馈不包含在内；备份文件未加密，请自行妥善保管。</p><div class="backup-actions"><button type="button" id="export-journal" class="button primary">导出图文备份</button><button type="button" id="import-journal" class="button outline">选择备份恢复</button></div><input id="backup-input" type="file" accept=".json,application/json" hidden><p id="backup-status" role="status"></p><button type="button" id="confirm-import" class="button primary" hidden>确认导入</button><p class="fine-print">恢复会新增未出现的记录；相同 ID 的记录一律跳过，保留本机版本，不会覆盖现有日记。</p></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>

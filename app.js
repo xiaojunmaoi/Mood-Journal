@@ -124,8 +124,11 @@
     renderData();
     return id;
   }
-  async function removeRecord(id, expectedVersion) {
+  async function removeRecord(id, expectedVersion, context) {
     await readyPromise;
+    if (context.owner !== journalScope || context.demo !== demo) {
+      throw new Error('当前手帐已切换，请重新选择要删除的日记。');
+    }
     if (demo) demoEntries = data().filter(e => e.id !== id);
     else {
       if (!storageReady) throw new Error('本机数据库暂不可用');
@@ -279,7 +282,18 @@
   ['#close-privacy', '#privacy-understood'].forEach(selector => $(selector).addEventListener('click', () => $('#privacy-dialog').close()));
   window.addEventListener('pagehide', cleanupActivity);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderData(); });
-  album = window.AlbumUI.create({ data, isDemo: () => demo, ready: () => readyPromise, save: saveRecord, remove: removeRecord, refresh: async () => { await refreshRecords(); sync.schedule(); }, goto, toast, backFromNew: () => goto(writeReturn) });
+  album = window.AlbumUI.create({
+    data,
+    isDemo: () => demo,
+    context: () => ({ owner: journalScope, demo }),
+    ready: () => readyPromise,
+    save: saveRecord,
+    remove: removeRecord,
+    refresh: async () => { await refreshRecords(); sync.schedule(); },
+    goto,
+    toast,
+    backFromNew: () => goto(writeReturn),
+  });
   shop = window.DrinksUI.create({ isDemo: () => demo, goto, toast, toggleDemo });
   sync = window.JournalSync.create({ refresh: refreshRecords, changeScope: changeJournalScope, toast, goto });
   readyPromise = window.JournalStore.init().then(async saved => {
