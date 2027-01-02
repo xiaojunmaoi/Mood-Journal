@@ -62,6 +62,7 @@
       const version = crypto.randomUUID();
       entries.put({ owner, id, entry, version });
       queue.add({ owner, id, entry, version, base: previous?.version ?? null });
+      return version;
     }
 
     function save(entry, draftKey, expectedVersion) {
@@ -88,6 +89,18 @@
         if (previous.version === null) stores.accountEntries.delete([owner, id]);
         else queueChange(stores.accountEntries, stores.syncQueue, id, null, previous);
         stores.accountDrafts.delete([owner, 'edit:' + id]);
+      });
+    }
+
+    function setPlace(id, place) {
+      return write(['accountEntries', 'accountDrafts', 'syncQueue'], async stores => {
+        const previous = await result(stores.accountEntries.get([owner, id]));
+        if (!previous?.entry) throw new Error('这篇记录已不存在。');
+        const entry = { ...previous.entry, place, updatedAt: new Date().toISOString() };
+        const version = queueChange(stores.accountEntries, stores.syncQueue, id, entry, previous);
+        const key = [owner, `edit:${id}`];
+        const draft = await result(stores.accountDrafts.get(key));
+        if (draft?.syncVersion === previous.version) stores.accountDrafts.put({ ...draft, place, syncVersion: version }, key);
       });
     }
 
@@ -167,7 +180,7 @@
       entry: id => read(['accountEntries'], async ({ accountEntries }) => {
         return (await result(accountEntries.get([owner, id])))?.entry;
       }),
-      save, remove, getDraft, saveDraft, deleteDraft, importRecords,
+      save, setPlace, remove, getDraft, saveDraft, deleteDraft, importRecords,
       state, next, pending, acknowledge, conflict, apply, configure, erase
     };
   }

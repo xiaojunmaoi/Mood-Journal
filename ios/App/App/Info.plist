@@ -70,6 +70,10 @@
 	<string>拍摄照片并添加到你选择的图文日记，仅保存在本机。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择照片添加到图文日记，仅保存在本机。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>仅在你选择使用当前位置时定位，用于给随手记录添加地点。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>仅在你选择使用当前位置时定位，用于给随手记录添加地点。</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

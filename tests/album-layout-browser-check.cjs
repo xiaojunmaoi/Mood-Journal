@@ -15,7 +15,7 @@ run('reload');wait('document.querySelectorAll(".album-card").length===5');
 check(ev(`(()=>{const expected=[1,3,0,2,9],cards=[...document.querySelectorAll('.album-card')];return cards.every((c,i)=>c.querySelectorAll('.album-cover img').length===Math.min(expected[i],3)&&(expected[i]===0?!c.querySelector('.photo-badge'):c.querySelector('.photo-badge').textContent===expected[i]+'张'))})()`),'preview count and total photo count belong to the same diary');
 check(ev(`!document.querySelector('#album-list').textContent.includes('阅读日记') &&
   [...document.querySelectorAll('.album-row')].every(row =>
-    row.querySelector(':scope > a.album-card') && row.querySelector(':scope > button.album-card-delete'))`),
+    row.querySelector(':scope > .album-card a.album-read-link') && row.querySelector(':scope > button.album-card-delete'))`),
   'each card is a reading link with a separate delete button and no reading hint');
 for(const width of [320,390,430,640,768,960,1024,1440,1912]){
  run('set','viewport',String(width),'1000');

@@ -126,7 +126,7 @@
     setMoodSaving(true);
     let entry, errorMessage;
     try {
-      entry = J.createEntry({ id: existing?.id || quickEntryId, date: existing?.date, mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value });
+      entry = J.createEntry({ ...existing, id: existing?.id || quickEntryId, mood: selectedMood, tags: tagsSelected(), note: $('#journal-note').value, updatedAt: new Date().toISOString() });
       quickEntryId = entry.id;
       await saveRecord(entry, undefined, existing?.syncVersion, context);
     } catch (error) {
@@ -194,10 +194,22 @@
     }
     // The caller navigates away before re-rendering a removed detail.
   }
+  async function setRecordPlace(id, place, context) {
+    await readyPromise;
+    if (!sameJournal(context)) throw new Error('当前手帐已切换，请重新打开记录。');
+    if (demo) demoEntries = demoEntries.map(entry => entry.id === id ? { ...entry, place } : entry);
+    else {
+      if (!storageReady) throw new Error('本机数据库暂不可用');
+      await window.JournalStore.setPlace(id, place);
+      entries = await window.JournalStore.list();
+      sync.schedule(true);
+    }
+    renderData();
+  }
   async function changePage(next) {
     await readyPromise;
     trend.closeMenus();
-    next = /^(today|review|care|album|account|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
+    next = /^(today|review|care|album|footprints(?:\/[\w-]{1,80})?|account|write|drinks|drink-write|drink\/[^/]+|drink-edit\/[^/]+|entry\/[^/]+|edit\/[^/]+)$/.test(next) ? next : 'today';
     if (sync.needsSignIn() && next !== 'account') {
       history.replaceState(null, '', '#account');
       next = 'account';
@@ -211,7 +223,7 @@
       care.stopFocus();
     }
     page = next;
-    const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next;
+    const surface = next === 'drink-write' || next.startsWith('drink-edit/') ? 'drink-editor' : next.startsWith('drink/') ? 'drink-detail' : next === 'write' || next.startsWith('edit/') ? 'editor' : next.startsWith('entry/') ? 'entry' : next.split('/')[0] === 'footprints' ? 'album' : next;
     const nav = ['drinks', 'drink-detail', 'drink-editor'].includes(surface) ? 'care' : ['editor', 'entry'].includes(surface) ? 'album' : surface;
     document.body.dataset.surface = surface;
     $$('.page').forEach(section => { section.hidden = section.id !== `page-${surface}`; });
@@ -226,7 +238,7 @@
     }
     renderData();
   }
-  function goto(next) { if (next === 'write') writeReturn = page === 'today' ? 'today' : 'album'; if (location.hash === `#${next}`) changePage(next); else location.hash = next; window.scrollTo({ top: 0, behavior: 'instant' }); }
+  function goto(next) { if (next === 'write') writeReturn = page === 'today' || page.split('/')[0] === 'footprints' ? page : 'album'; if (location.hash === `#${next}`) changePage(next); else location.hash = next; window.scrollTo({ top: 0, behavior: 'instant' }); }
   function bindSectionSwipe() {
     const sections = $$('.main-nav a[data-page]').map(link => link.dataset.page);
     const content = $('#main');
@@ -394,8 +406,10 @@
     data,
     isDemo: () => demo,
     context: () => ({ owner: journalScope, demo }),
+    sameContext: sameJournal,
     ready: () => readyPromise,
     save: saveRecord,
+    setPlace: setRecordPlace,
     remove: removeRecord,
     refresh: async () => { await refreshRecords(); sync.schedule(); },
     goto,
@@ -422,7 +436,8 @@
       if (page === 'drink-write' || page.startsWith('drink-edit/')) { $('#drink-editor-cancel').click(); return; }
       if (page.startsWith('drink/')) { goto('drinks'); return; }
       if (page === 'write' || page.startsWith('edit/')) { $('#editor-cancel').click(); return; }
-      if (page.startsWith('entry/')) { goto('album'); return; }
+      if (page.startsWith('entry/')) { $('#detail-back').click(); return; }
+      if (page.split('/')[0] === 'footprints') { goto('album'); return; }
       if (page !== 'today') { goto('today'); return; }
       window.Capacitor.registerPlugin('App').minimizeApp();
     }).catch(() => {});

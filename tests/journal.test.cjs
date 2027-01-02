@@ -16,6 +16,21 @@ test('图文记录允许不选心情，拒绝空白和超长内容', () => {
   assert.equal(J.createEntry({ photos: [{ id: 'photo' }] }).photos.length, 1);
 });
 
+test('地点按标识分组并保留原记录，同名异地与旧记录互不影响', () => {
+  const place = { id: 'lake-west', name: ' 湖边 ', lat: 30.123456, lng: 120.123456 };
+  const a = J.createEntry({ id: 'a', note: '原文 A', place, day: '2026-09-22' });
+  const b = J.createEntry({ id: 'b', note: '原文 B', place: { id: place.id, name: '湖边' }, day: '2026-09-23' });
+  const c = J.createEntry({ id: 'c', note: '原文 C', place: { id: 'lake-east', name: '湖边', lat: 120, lng: 20 }, day: '2026-09-21' });
+  const legacy = J.createEntry({ id: 'legacy', note: '旧记录' });
+  assert.equal(legacy.place, undefined);
+  const [west, east] = J.groupPlaces([legacy, a, b, c]);
+  assert.deepEqual(west.place, { id: place.id, name: '湖边', lat: 30.12346, lng: 120.12346 });
+  assert.deepEqual(west.records, [b, a]);
+  assert.deepEqual(east.place, { id: 'lake-east', name: '湖边' });
+  assert.deepEqual(east.records, [c]);
+  assert.equal(J.createEntry({ note: '文字', place: { id: 'a/b', name: '无效标识' } }).place, undefined);
+});
+
 test('补记日期稳定且无心情的图文记录不影响均值或低落因素', () => {
   const now = new Date(2026, 8, 27, 12), date = now.toISOString();
   const entries = [J.createEntry({ note: '照片日记', mood: null, tags: ['工作'], date }), J.createEntry({ mood: 4, date }), J.createEntry({ mood: 2, date, day: '2026-09-25', tags: ['睡眠'] })];

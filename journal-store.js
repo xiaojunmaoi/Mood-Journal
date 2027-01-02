@@ -52,6 +52,23 @@
       if (draftKey) tx.objectStore('drafts').delete(draftKey);
     });
   }
+  function setPlace(id, place) {
+    if (activeAccount) return activeAccount.setPlace(id, place);
+    let found = false;
+    return transaction(['entries', 'drafts'], 'readwrite', tx => {
+      const store = tx.objectStore('entries');
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) return;
+        found = true;
+        store.put({ ...request.result, place, updatedAt: new Date().toISOString() });
+        const drafts = tx.objectStore('drafts');
+        const key = `edit:${id}`;
+        const draft = drafts.get(key);
+        draft.onsuccess = () => { if (draft.result) drafts.put({ ...draft.result, place }, key); };
+      };
+    }).then(() => { if (!found) throw new Error('这篇记录已不存在。'); });
+  }
   const remove = (id, version) => activeAccount
     ? activeAccount.remove(id, version)
     : transaction(['entries', 'drafts'], 'readwrite', tx => { tx.objectStore('entries').delete(id); tx.objectStore('drafts').delete(`edit:${id}`); });
@@ -91,7 +108,7 @@
         photos.push({ id: crypto.randomUUID(), blob, name: String(photo.name || '照片').slice(0, 200), width: bitmap.width, height: bitmap.height });
         bitmap.close();
       }
-      const record = Journal.createEntry({ id: raw.id, title: raw.title, mood: raw.mood, note: raw.note, tags: raw.tags, day: raw.day, date: raw.date, updatedAt: raw.updatedAt, photos });
+      const record = Journal.createEntry({ id: raw.id, title: raw.title, mood: raw.mood, note: raw.note, tags: raw.tags, day: raw.day, date: raw.date, updatedAt: raw.updatedAt, place: raw.place, photos });
       if (record.day > Journal.dayKey(new Date())) throw new Error('备份中包含未来日期，请检查后再导入。');
       records.push(record);
     }
@@ -113,5 +130,5 @@
     activeAccount = owner ? account(owner) : null;
     return activeAccount;
   }
-  window.JournalStore = { init, list, listGuest, save, remove, getDraft, saveDraft, deleteDraft, exportData, readBackup, importRecords, account, selectAccount };
+  window.JournalStore = { init, list, listGuest, save, setPlace, remove, getDraft, saveDraft, deleteDraft, exportData, readBackup, importRecords, account, selectAccount };
 })();

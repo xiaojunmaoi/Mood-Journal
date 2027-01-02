@@ -14,6 +14,8 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
                 "assets/public/assets/capacitor-core.js"]
     for name in ("drinks.js", "drinks.css", "drink-store.js", "photo-codec.js", "photo-tools.js", "photo-worker.js", "assets/drink-lime.webp", "assets/drink-orange.webp", "assets/drink-tea.webp", "assets/shop-osmanthus.webp"):
         required.append("assets/public/" + name)
+    for name in ("journal-places.js", "places.css", "assets/icons/map-pin.svg", "assets/leaflet/leaflet.js", "assets/leaflet/leaflet.css", "assets/leaflet/leaflet.markercluster.js"):
+        required.append("assets/public/" + name)
     if sync_preview:
         required.extend("assets/public/" + name for name in (
             "sync-config.js", "assets/supabase-auth.js", "sync-api.js", "sync-store.js", "journal-sync.js"
@@ -29,7 +31,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert config["appId"] == "com.xiaojunmaoi.xinqing"
     assert not config.get("server", {}).get("url"), "The app must load its bundled files."
     plugins = json.loads(apk.read("assets/capacitor.plugins.json"))
-    for plugin in ("AppPlugin", "FilesystemPlugin", "SharePlugin"):
+    for plugin in ("AppPlugin", "FilesystemPlugin", "SharePlugin", "GeolocationPlugin"):
         assert any(plugin in item["classpath"] for item in plugins), f"Missing native plugin: {plugin}"
     assert apk.testzip() is None, "Corrupt APK archive"
     source = Path('dist')
@@ -50,9 +52,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     if info_path.exists():
         info = info_path.read_text(encoding="utf-8")
         package = "com.xiaojunmaoi.xinqing.sync.preview" if sync_preview else "com.xiaojunmaoi.xinqing.album.v132"
-        version = "1.4.1-sync-preview" if sync_preview else "1.3.2-preview"
+        version = "1.4.2-sync-preview" if sync_preview else "1.3.2-preview"
         assert f"name='{package}'" in info, "Unexpected package ID"
         assert f"versionName='{version}'" in info, "Unexpected version"
         if sync_preview:
-            assert "versionCode='9'" in info, "Unexpected sync version code"
+            assert "versionCode='10'" in info, "Unexpected sync version code"
     print("APK verified: local UI, packaged resources and native plugins.")

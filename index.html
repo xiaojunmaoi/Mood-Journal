@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="trend.css">
   <link rel="stylesheet" href="drinks.css">
   <link rel="stylesheet" href="collage.css">
+  <link rel="stylesheet" href="assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="places.css">
   <script src="assets/capacitor-core.js" defer></script>
   <script src="journal.js" defer></script>
   <script src="sync-config.js" defer></script>
@@ -25,6 +27,9 @@
   <script src="photo-codec.js" defer></script>
   <script src="photo-tools.js" defer></script>
   <script src="account-profile.js" defer></script>
+  <script src="assets/leaflet/leaflet.js" defer></script>
+  <script src="assets/leaflet/leaflet.markercluster.js" defer></script>
+  <script src="journal-places.js" defer></script>
   <script src="album.js" defer></script>
   <script src="drink-store.js" defer></script>
   <script src="drinks.js" defer></script>
@@ -226,9 +231,30 @@
       <section id="page-album" class="page" aria-labelledby="album-title" hidden>
         <nav class="review-tabs" aria-label="回顾方式"><a href="#review">情绪趋势</a><a href="#album" aria-current="page">我的手帐</a></nav>
         <div class="album-heading"><div><h1 id="album-title">我的手帐</h1><p class="eyebrow" id="album-month"></p></div><a href="#write" class="button primary album-new"><img src="assets/icons/plus.svg" class="icon" alt="">记一笔</a></div>
-        <div class="album-tools"><div class="album-filters" aria-label="手帐筛选"><button type="button" data-album-filter="all" aria-pressed="true">全部记录</button><button type="button" data-album-filter="photos" aria-pressed="false">有照片</button></div><button type="button" id="album-backup" class="text-button">备份与恢复</button></div>
+        <nav class="journal-views" aria-label="手帐子栏">
+          <a href="#album" id="journal-records-tab" aria-current="page"><img src="assets/icons/notebook.svg" class="icon" alt="">随手记录</a>
+          <a href="#footprints" id="journal-places-tab"><img src="assets/icons/map-pin.svg" class="icon" alt="">地点打卡</a>
+        </nav>
+        <div class="album-tools" id="album-record-tools"><div class="album-filters" aria-label="手帐筛选"><button type="button" data-album-filter="all" aria-pressed="true">全部记录</button><button type="button" data-album-filter="photos" aria-pressed="false">有照片</button></div><button type="button" id="album-backup" class="text-button">备份与恢复</button></div>
         <p id="album-sync-status" class="fine-print" aria-live="polite"></p>
         <div id="album-list" class="album-grid" aria-live="polite"></div>
+        <section id="album-footprints" class="footprints" aria-label="足迹地图" hidden>
+          <div class="footprint-map-frame">
+            <div id="footprint-map" class="footprint-map" aria-label="照片足迹地图"></div>
+            <div class="footprint-view-switch" aria-label="地图范围">
+              <button type="button" id="footprint-overview" aria-pressed="true">全景</button>
+              <button type="button" id="footprint-city" aria-pressed="false">城市</button>
+            </div>
+            <p id="footprint-map-status" class="footprint-map-status" role="status" hidden></p>
+          </div>
+          <div class="footprint-detail">
+            <div class="footprint-detail-tools">
+              <label for="footprint-place">地点</label>
+              <select id="footprint-place"></select>
+            </div>
+            <div id="footprint-records" aria-live="polite"></div>
+          </div>
+        </section>
       </section>
 
       <section id="page-editor" class="page" aria-label="日记编辑器" hidden>
@@ -237,6 +263,7 @@
           <div class="editor-paper">
             <div class="draft-row"><p id="draft-status" role="status">开始记录一个片刻</p><button type="button" id="discard-draft" class="text-button" hidden>丢弃草稿</button></div>
             <label class="editor-date-label"><span>记录日期</span><input id="editor-date" type="date" required aria-label="记录日期"></label>
+            <button type="button" id="editor-place" class="editor-place"><img src="assets/icons/map-pin.svg" class="icon" alt=""><span id="editor-place-value">添加地点 · 选填</span><img src="assets/icons/caret-right.svg" class="icon small" alt=""></button>
             <label class="sr-only" for="editor-title">日记标题（选填）</label><input id="editor-title" class="editor-title" type="text" maxlength="40" placeholder="日记标题（选填）" autocomplete="off">
             <label class="sr-only" for="editor-body">日记正文</label><textarea id="editor-body" class="editor-body" placeholder="今天想留住什么？一句话也好，一整篇也好。" rows="6"></textarea><p id="editor-count" class="editor-count">0 / 5000</p>
             <div class="photos-heading"><h2>照片 <span id="photo-count">0 / 9</span></h2><div><button type="button" id="camera-photo" class="text-button">拍一张</button><button type="button" id="manage-photos" class="text-button" aria-pressed="false">管理</button></div></div>
@@ -252,8 +279,8 @@
       </section>
 
       <section id="page-entry" class="page" aria-labelledby="detail-title" hidden>
-        <div class="detail-toolbar"><a href="#album" class="text-button"><img src="assets/icons/caret-left.svg" class="icon" alt="">我的手帐</a><details class="entry-menu"><summary aria-label="日记操作">更多</summary><div><button id="detail-edit" class="text-button" type="button">编辑日记</button><button id="detail-delete" class="text-button" type="button">删除日记</button></div></details></div>
-        <article class="reading-paper"><p id="detail-date" class="eyebrow"></p><h1 id="detail-title"></h1><div id="detail-photos" class="detail-photos"></div><p id="detail-note" class="detail-note"></p><div id="detail-mood" class="detail-mood"></div><div id="detail-tags" class="entry-tags"></div></article>
+        <div class="detail-toolbar"><a id="detail-back" href="#album" class="text-button"><img src="assets/icons/caret-left.svg" class="icon" alt=""><span>我的手帐</span></a><details class="entry-menu"><summary aria-label="日记操作">更多</summary><div><button id="detail-edit" class="text-button" type="button">编辑日记</button><button id="detail-delete" class="text-button" type="button">删除日记</button></div></details></div>
+        <article class="reading-paper"><div class="entry-metadata"><p id="detail-date" class="eyebrow"></p><div id="detail-place"></div></div><h1 id="detail-title"></h1><div id="detail-photos" class="detail-photos"></div><p id="detail-note" class="detail-note"></p><div id="detail-mood" class="detail-mood"></div><div id="detail-tags" class="entry-tags"></div></article>
       </section>
       <section id="page-account" class="page account-page" aria-labelledby="sync-title" hidden>
         <div class="login-landscape">
@@ -421,8 +448,28 @@
     </form>
   </dialog>
   <dialog id="confirm-dialog" class="small-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">删除这条记录？</h2><p>这条记录删除后无法恢复，其他记录不受影响。</p><div class="dialog-actions"><button id="cancel-delete" class="button outline">保留记录</button><button id="confirm-delete" class="button primary">确认删除</button></div></dialog>
-  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片先保存在本机。登录后，在账号内保存的日记和照片会自动同步到你的其他设备。游客日记、草稿、关怀记录和酒单保存在本机。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。你可以从「账号」清空云端日记或注销账号。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
+  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片先保存在本机。登录后，在账号内保存的日记、照片和地点会自动同步到你的其他设备。游客日记、草稿、关怀记录和酒单保存在本机。</p><p>只有点击「使用当前位置」时才会请求设备定位。打开地图时会向 OpenStreetMap 请求当前视野的底图，记录内容和照片保留在你的手帐中。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。你可以从「账号」清空云端日记或注销账号。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
   <dialog id="album-mood-dialog" class="small-dialog" aria-labelledby="album-mood-title"><button type="button" class="icon-button dialog-close" data-close="album-mood-dialog" aria-label="关闭心情选择"><img src="assets/icons/x.svg" alt=""></button><h2 id="album-mood-title">此刻，感觉怎么样？</h2><div id="album-mood-options" class="album-mood-options"></div><button type="button" id="clear-album-mood" class="text-button">先不填写心情</button></dialog>
+  <dialog id="journal-place-dialog" class="small-dialog place-dialog" aria-labelledby="journal-place-title">
+    <button type="button" id="journal-place-close" class="icon-button dialog-close" aria-label="关闭地点选择"><img src="assets/icons/x.svg" alt=""></button>
+    <h2 id="journal-place-title">添加地点</h2>
+    <form id="journal-place-form">
+      <label for="journal-place-name">地点名称</label>
+      <input id="journal-place-name" type="text" maxlength="60" autocomplete="off" placeholder="搜索已用地点，或输入新地点" required>
+      <div class="place-dialog-actions">
+        <button type="button" id="journal-place-locate" class="button outline"><img src="assets/icons/map-pin.svg" class="icon" alt="">使用当前位置</button>
+        <button type="button" id="journal-place-pin" class="button outline" aria-expanded="false">地图选点</button>
+      </div>
+      <div id="journal-pick-map" class="journal-pick-map" aria-label="在地图上选择位置" hidden></div>
+      <p id="journal-place-position" class="fine-print" role="status">只填写名称也可以保存地点。</p>
+      <div id="journal-recent-places" class="recent-places" aria-label="匹配的地点"></div>
+      <p id="journal-place-error" class="form-error" role="alert" hidden></p>
+      <div class="place-dialog-footer">
+        <button type="button" id="journal-place-remove" class="text-button" hidden>移除地点</button>
+        <button type="submit" id="journal-place-save" class="button primary">确认地点</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="drink-crop-dialog" class="drink-crop-dialog" aria-labelledby="drink-crop-title">
     <button type="button" class="icon-button dialog-close" data-close="drink-crop-dialog" aria-label="关闭裁剪"><img src="assets/icons/x.svg" alt=""></button>

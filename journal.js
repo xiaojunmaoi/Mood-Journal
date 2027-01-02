@@ -9,6 +9,29 @@
   function validDay(day) { if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false; const d = new Date(`${day}T12:00:00`); return Number.isFinite(d.getTime()) && dayKey(d) === day; }
   function entryDay(entry) { return entry.day || dayKey(entry.date); }
   function sorted(entries) { return [...entries].sort((a, b) => entryDay(b).localeCompare(entryDay(a)) || b.date.localeCompare(a.date)); }
+  function normalizePlace(value) {
+    if (!value || typeof value.id !== 'string' || !/^[\w-]{1,80}$/.test(value.id) || typeof value.name !== 'string') return null;
+    const name = value.name.trim();
+    if (!name || name.length > 60) return null;
+    const place = { id: value.id, name };
+    if (Number.isFinite(value.lat) && Math.abs(value.lat) <= 90 && Number.isFinite(value.lng) && Math.abs(value.lng) <= 180) {
+      place.lat = Number(value.lat.toFixed(5));
+      place.lng = Number(value.lng.toFixed(5));
+    }
+    return place;
+  }
+  function groupPlaces(entries) {
+    const groups = new Map();
+    for (const entry of sorted(entries)) {
+      const place = normalizePlace(entry.place);
+      if (!place) continue;
+      let group = groups.get(place.id);
+      if (!group) groups.set(place.id, group = { place, records: [] });
+      if (group.place.lat === undefined && place.lat !== undefined) group.place = { ...group.place, lat: place.lat, lng: place.lng };
+      group.records.push(entry);
+    }
+    return [...groups.values()];
+  }
   function createEntry(input) {
     const mood = input.mood === 0 || input.mood == null ? null : input.mood;
     if (mood !== null && (!Number.isInteger(mood) || mood < 1 || mood > 5)) throw new Error('请选择有效的心情。');
@@ -21,7 +44,8 @@
     const date = input.date && Number.isFinite(Date.parse(input.date)) ? input.date : new Date().toISOString();
     const day = input.day || dayKey(date);
     if (!validDay(day)) throw new Error('请选择有效的记录日期。');
-    return { id: input.id || (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`), mood, tags: [...new Set((Array.isArray(input.tags) ? input.tags : []).filter(t => tags.includes(t)))], note, title, photos, date, day, updatedAt: input.updatedAt || date };
+    const place = normalizePlace(input.place);
+    return { id: input.id || (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`), mood, tags: [...new Set((Array.isArray(input.tags) ? input.tags : []).filter(t => tags.includes(t)))], note, title, photos, date, day, updatedAt: input.updatedAt || date, ...(place && { place }) };
   }
   function parseEntries(raw) {
     if (!raw) return { entries: [], error: false };
@@ -94,7 +118,7 @@
     if (entry.tags.includes('工作') || entry.tags.includes('学业')) return 'walk';
     return entry.mood <= 2 ? 'breathe' : 'walk';
   }
-  const api = { tags, moods, dayKey, validDay, entryDay, sorted, createEntry, parseEntries, weekly, triggers, shiftDay, dayNumber, dateRange, rangeStats, examples, recommend };
+  const api = { tags, moods, dayKey, validDay, entryDay, sorted, normalizePlace, groupPlaces, createEntry, parseEntries, weekly, triggers, shiftDay, dayNumber, dateRange, rangeStats, examples, recommend };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Journal = api;
 })(typeof window !== 'undefined' ? window : globalThis);
