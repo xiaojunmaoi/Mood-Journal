@@ -52,9 +52,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     if info_path.exists():
         info = info_path.read_text(encoding="utf-8")
         package = "com.xiaojunmaoi.xinqing.sync.preview" if sync_preview else "com.xiaojunmaoi.xinqing.album.v132"
-        version = "1.4.4-sync-preview" if sync_preview else "1.3.2-preview"
+        version = "1.4.5-sync-preview" if sync_preview else "1.3.2-preview"
         assert f"name='{package}'" in info, "Unexpected package ID"
         assert f"versionName='{version}'" in info, "Unexpected version"
         if sync_preview:
-            assert "versionCode='12'" in info, "Unexpected sync version code"
+            assert "versionCode='13'" in info, "Unexpected sync version code"
     print("APK verified: local UI, packaged resources and native plugins.")

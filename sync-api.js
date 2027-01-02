@@ -106,6 +106,7 @@
         const error = new Error('云端请求未完成。');
         error.status = response.status;
         error.code = result?.code || result?.error_code || result?.error;
+        error.bodyStatus = Number(result?.statusCode ?? result?.httpStatusCode);
         throw error;
       }
       return result;
@@ -235,7 +236,10 @@
     try {
       await authorized(objectPath(path), { body, timeout: 90000 });
     } catch (error) {
-      if (error.status !== 409 && !['Duplicate', 'ResourceAlreadyExists'].includes(error.code)) throw error;
+      // Storage can return HTTP 400 for a duplicate object with an underlying 409.
+      const duplicate = error.bodyStatus === 409 ||
+        ['KeyAlreadyExists', 'ResourceAlreadyExists', 'Duplicate', 'already_exists'].includes(error.code);
+      if (error.status !== 409 && !(error.status === 400 && duplicate)) throw error;
     }
   }
 

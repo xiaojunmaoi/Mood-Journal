@@ -53,13 +53,23 @@ async function handler(request, response) {
   }
   if (name === '/assets/capacitor-core.js' && request.headers['x-test-platform'] === 'android') {
     return response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(`
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = (input, options) => String(input).startsWith('https://photon.komoot.io/reverse?')
+        ? Promise.resolve(Response.json({ features: [{
+            properties: { name: '湖滨公园', city: '杭州市', osm_type: 'N', osm_id: 42 },
+            geometry: { type: 'Point', coordinates: [120.14235, 30.24955] }
+          }] }))
+        : originalFetch(input, options);
       window.Capacitor = {
         getPlatform: () => 'android',
         isNativePlatform: () => true,
+        isPluginAvailable: name => name === 'Geolocation',
         registerPlugin: name => name === 'JournalSession' ? {
           read: async () => ({ value: sessionStorage.getItem('test.android.vault') }),
           write: async ({ value }) => sessionStorage.setItem('test.android.vault', value),
           clear: async () => sessionStorage.removeItem('test.android.vault')
+        } : name === 'Geolocation' ? {
+          getCurrentPosition: async () => ({ coords: { latitude: 30.24955, longitude: 120.14235 } })
         } : { addListener: async () => {} }
       };`);
   }
@@ -125,7 +135,7 @@ async function handler(request, response) {
         if (!photo) return json(response, {}, 404);
         return response.writeHead(200, { 'Content-Type': photo.type }).end(photo.bytes);
       }
-      if (photos.has(key)) return json(response, { code: 'Duplicate' }, 409);
+      if (photos.has(key)) return json(response, { code: 'KeyAlreadyExists', message: 'The resource already exists' }, 400);
       const form = await new Request(origin, {
         method: 'POST', body: await body(request), headers: { 'Content-Type': request.headers['content-type'] }
       }).formData();
@@ -428,6 +438,27 @@ async function main() {
 
     const id = await pc.evaluate('JournalStore.list().then(rows => rows[0].id)');
     const go = (page, route) => page.evaluate('location.hash = ' + JSON.stringify(route));
+    await go(phone, 'entry/' + id);
+    await phone.wait("!!document.querySelector('#detail-place .journal-place-add')", 'phone opens a synced photo record');
+    await phone.send('Network.emulateNetworkConditions', network(true));
+    await phone.click('#detail-place .journal-place-add');
+    await phone.click('#journal-place-locate');
+    await phone.wait("document.querySelector('#journal-place-name').value === '湖滨公园' && !document.querySelector('#journal-place-save').disabled", 'native coordinates resolve to a place');
+    await phone.click('#journal-place-save');
+    await phone.wait("document.querySelector('#detail-place').textContent.includes('湖滨公园')", 'place is saved locally while offline');
+    const cloud = getAccount('owner@example.test');
+    assert.equal(cloud.entries.get(id).entry.place, undefined);
+    await phone.send('Network.emulateNetworkConditions', network(false));
+    await until(() => cloud.entries.get(id).entry.place?.id === 'osm-N-42', 'saved location pushes even when the existing photo returns a conflict');
+    assert.deepEqual(cloud.entries.get(id).entry.place, { id: 'osm-N-42', name: '湖滨公园', address: '杭州市', lat: 30.24955, lng: 120.14235 });
+    assert.equal(photos.size, 1, 'location update reuses the original cloud photo');
+    await foreground(pc);
+    await go(pc, 'entry/' + id);
+    await pc.wait("document.querySelector('#detail-place .journal-place-control')?.textContent === '湖滨公园'", 'web record receives the phone location');
+    await pc.click('#detail-place .journal-place-control');
+    await pc.wait("!!document.querySelector('.footprint-pin-face.selected .footprint-pin-photo')", 'synced location appears as a photo pin');
+    assert.equal(await pc.evaluate("document.querySelector('.footprint-record')?.getAttribute('href')"), '#entry/' + id);
+
     await pc.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
     await go(pc, 'account');
     await pc.wait("!document.querySelector('#page-account').hidden && !document.querySelector('#sync-session').hidden", 'signed-in profile view');
@@ -598,7 +629,7 @@ async function main() {
     await pc.wait("!document.querySelector('#sync-auth').hidden", 'other account logout');
     await pc.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await recoverWithExistingMail(pc, 'other@example.test', origin + '/auth/v1/verify?token=' + linkHash + '&type=recovery');
-    console.log('Passed: account profile editing and isolation, standalone login, verified registration, password reset, offline uploads, session refresh, conflict recovery and cloud reset.');
+    console.log('Passed: account profile editing and isolation, standalone login, verified registration, password reset, offline uploads, Android location sync, session refresh, conflict recovery and cloud reset.');
   } finally {
     browser?.close();
     executable.kill();

@@ -53,7 +53,7 @@ Android 在 GitHub Actions 运行 **Android APK**，勾选 `sync_preview`。固�
 - `ANDROID_SYNC_KEY_ALIAS`
 - `ANDROID_SYNC_KEY_PASSWORD`
 
-工作流输出 `xinqing-1.4.4-sync-preview.apk`、签名和 SHA256。同步包的包名为 `com.xiaojunmaoi.xinqing.sync.preview`。
+工作流输出 `xinqing-1.4.5-sync-preview.apk`、签名和 SHA256。同步包的包名为 `com.xiaojunmaoi.xinqing.sync.preview`。
 
 签名密钥保留在发布机时，同时勾选 `sync_preview` 和 `local_signing`。工作流输出待签名的 APK。用原有同步版签名密钥在发布机签名并通过 `apksigner verify` 后，再分发安装包。
 
@@ -69,7 +69,7 @@ Gradle 读取 `ANDROID_SYNC_KEYSTORE`、`ANDROID_SYNC_STORE_PASSWORD`、`ANDROID
 
 ## 验收
 
-- 运行 `npm run check`、`npm test`、`npm run build` 和 `node tests/sync-browser-check.cjs`。浏览器检查使用两个隔离会话和本地模拟后端。可通过 `BROWSER_BIN` 指定 Chromium 或 Edge 可执行文件。
+- 运行 `npm run check`、`npm test`、`npm run build` 和 `node tests/sync-browser-check.cjs`。浏览器检查使用两个隔离会话和本地模拟后端，覆盖安卓离线给已同步的照片日记添加定位、恢复网络后在网页查看地点和足迹。可通过 `BROWSER_BIN` 指定 Chromium 或 Edge 可执行文件。
 - 安装实际构建的 APK，在手机和 PC 网页登录同一测试账号。手机保存带照片的日记，PC 自动收到后修改及删除，手机自动收到结果。
 - 关闭手机网络并保存新日记，恢复网络后检查 PC 是否收到恰好一份。额外验证同篇并发编辑、另一个账号的隔离和云端清空后的旧设备。
 - 单篇日记删除会撤回关联照片的读取权限。清空云端或注销会清理对应的照片对象。
