@@ -550,7 +550,7 @@ async function main() {
     await phone.wait('JournalStore.list().then(rows => rows.length === 0)', 'phone sees deletion');
 
     await phone.send('Network.emulateNetworkConditions', network(true));
-    await write(phone, '断网仍可保存');
+    await write(phone, '断网仍可保存', true);
     const owner = getAccount('owner@example.test');
     assert.equal(owner.entries.size, 1);
     failAfterCommit = true;
@@ -577,8 +577,32 @@ async function main() {
     await until(() => owner.entries.get(shared).entry.note === '电脑先提交', 'PC revision');
     await phone.send('Network.emulateNetworkConditions', network(false));
     await waitRecord(phone, '电脑先提交');
-    assert(await phone.evaluate("JournalStore.list().then(rows => rows.some(row => row.note === '手机离线修改' && row.title.includes('冲突副本')))"));
+    const conflictCopy = await phone.evaluate(`JournalStore.list().then(rows => {
+      const copy = rows.find(row => row.note === '手机离线修改' && row.title.includes('冲突副本'));
+      const original = rows.find(row => row.id === ${JSON.stringify(shared)});
+      if (copy?.photos[0]?.id === original?.photos[0]?.id && copy?.photos[0]?.blob.size > 0) return copy.id;
+      return null;
+    })`);
+    assert(conflictCopy, 'the local conflict copy keeps the same photo as the original');
     assert.equal(owner.entries.get(shared).entry.note, '电脑先提交');
+    await go(phone, 'album');
+    await phone.wait("document.querySelectorAll('#album-list .album-cover img').length === 2", 'both records have a photo preview');
+    assert(await phone.evaluate(`(async () => {
+      const covers = [...document.querySelectorAll('#album-list .album-cover img')];
+      for (const img of covers) {
+        const response = await fetch(img.src);
+        if (!response.ok) return false;
+        img.scrollIntoView();
+        await img.decode();
+        if (!img.naturalWidth) return false;
+      }
+      return true;
+    })()`), 'previews for both copies stay readable');
+    await go(phone, 'entry/' + conflictCopy);
+    await phone.wait("document.querySelector('#detail-note').textContent === '手机离线修改'", 'conflict copy opens');
+    await phone.click('#detail-photos .detail-photo');
+    await phone.wait("document.querySelector('#photo-viewer').open && document.querySelector('#viewer-image').naturalWidth > 0", 'conflict copy photo opens at full size');
+    await phone.click('[data-close=photo-viewer]');
 
     await phone.send('Network.emulateNetworkConditions', network(true));
     await write(phone, '清空之前的离线日记');

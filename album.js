@@ -43,17 +43,19 @@
     const footprints = window.JournalPlaces.createFootprints({ photoURL, onSelect: id => openFootprints(id, true) });
     const picker = window.JournalPlaces.createPicker(() => J.groupPlaces(api.data()).map(group => group.place));
     function photoURL(photo) {
-      if (photo.blob instanceof Blob) {
-        const found = urls.get(photo.id);
-        if (found?.blob === photo.blob) return found.url;
-        if (found) URL.revokeObjectURL(found.url);
-        const url = URL.createObjectURL(photo.blob); urls.set(photo.id, { blob: photo.blob, url }); return url;
+      const { blob } = photo;
+      if (blob instanceof Blob) {
+        // A conflict copy can share a photo ID with the original and have its own Blob.
+        if (!urls.has(blob)) urls.set(blob, URL.createObjectURL(blob));
+        return urls.get(blob);
       }
       return /^assets\/journal-demo-(lake|cafe|sunset)\.webp$/.test(photo.src || '') ? photo.src : '';
     }
     function gcURLs() {
-      const live = new Set([...api.data().flatMap(e => e.photos || []), ...(editor?.photos || []), ...preview].map(p => p.id));
-      for (const [id, value] of urls) if (!live.has(id)) { URL.revokeObjectURL(value.url); urls.delete(id); }
+      const live = new Set([
+        ...api.data().flatMap(entry => entry.photos || []), ...(editor?.photos || []), ...preview
+      ].map(photo => photo.blob));
+      for (const [blob, url] of urls) if (!live.has(blob)) { URL.revokeObjectURL(url); urls.delete(blob); }
     }
     function image(photo, className) {
       const img = el('img', className); img.src = photoURL(photo); img.alt = photo.name || '手帐照片'; img.loading = 'lazy';
@@ -100,7 +102,9 @@
       $('#album-backup').hidden = api.isDemo();
       $('#album-sync-status').hidden = api.isDemo();
       if (!all.length) {
-        const empty = el('div', 'empty-state'); empty.append(icon('notebook'), el('h3', '', filter === 'photos' ? '还没有照片记录' : '有些日子，一张照片就能记住。'), el('p', '', '拍下生活，也留下一点当时的心情。'), button('记录第一个片刻', 'button outline', () => api.goto('write'))); grid.append(empty); return;
+        const empty = el('div', 'empty-state'); empty.append(icon('notebook'), el('h3', '', filter === 'photos' ? '还没有照片记录' : '有些日子，一张照片就能记住。'), el('p', '', '拍下生活，也留下一点当时的心情。'), button('记录第一个片刻', 'button outline', () => api.goto('write'))); grid.append(empty);
+        gcURLs();
+        return;
       }
       const context = api.context();
       all.forEach(entry => {
