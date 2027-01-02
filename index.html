@@ -30,6 +30,7 @@
   <script src="assets/leaflet/leaflet.js" defer></script>
   <script src="assets/leaflet/leaflet.markercluster.js" defer></script>
   <script src="place-geocoder.js" defer></script>
+  <script src="journal-basemap.js" defer></script>
   <script src="journal-places.js" defer></script>
   <script src="album.js" defer></script>
   <script src="drink-store.js" defer></script>
@@ -246,7 +247,10 @@
               <button type="button" id="footprint-overview" aria-pressed="true">全景</button>
               <button type="button" id="footprint-city" aria-pressed="false">城市</button>
             </div>
-            <p id="footprint-map-status" class="footprint-map-status" role="status" hidden></p>
+            <div id="footprint-map-status" class="basemap-status" hidden>
+              <span data-basemap-message role="status"></span>
+              <button type="button" class="text-button" data-basemap-retry hidden>重试</button>
+            </div>
           </div>
           <div class="footprint-detail">
             <div class="footprint-detail-tools">
@@ -459,9 +463,15 @@
       <input id="journal-place-name" type="search" maxlength="60" autocomplete="off" placeholder="搜索地址、地标或店名" aria-describedby="journal-place-position" required>
       <div class="place-dialog-actions">
         <button type="button" id="journal-place-locate" class="button outline"><img src="assets/icons/map-pin.svg" class="icon" alt="">使用当前位置</button>
-        <button type="button" id="journal-place-pin" class="button outline" aria-expanded="false">地图选点</button>
+        <button type="button" id="journal-place-pin" class="button outline" aria-controls="journal-pick-map-frame" aria-expanded="false">地图选点</button>
       </div>
-      <div id="journal-pick-map" class="journal-pick-map" aria-label="在地图上选择位置" hidden></div>
+      <div id="journal-pick-map-frame" class="journal-pick-map-frame" hidden>
+        <div id="journal-pick-map" class="journal-pick-map" aria-label="在地图上选择位置"></div>
+        <div id="journal-pick-map-status" class="basemap-status" hidden>
+          <span data-basemap-message role="status"></span>
+          <button type="button" class="text-button" data-basemap-retry hidden>重试</button>
+        </div>
+      </div>
       <p id="journal-place-position" class="fine-print" role="status">只填写名称也可以保存地点。</p>
       <section id="journal-place-suggestions" class="place-suggestions" aria-labelledby="journal-place-results-title" hidden>
         <h3 id="journal-place-results-title">地址推荐</h3>

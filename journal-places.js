@@ -3,23 +3,7 @@
   const $ = selector => document.querySelector(selector);
   const J = window.Journal;
   const initialView = [32.5, 108];
-  const tileURL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const attribution = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
   const point = place => place.lat === undefined ? null : [place.lat, place.lng];
-
-  function createMap(container, status) {
-    const L = window.L;
-    if (!L) return null;
-    const map = L.map(container, { scrollWheelZoom: false, maxZoom: 19 }).setView(initialView, 4);
-    map.attributionControl.setPrefix(false);
-    const tiles = L.tileLayer(tileURL, { attribution, maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' });
-    if (status) {
-      tiles.on('tileerror', () => { status.textContent = '底图暂不可用，仍可从地点列表打开记录。'; status.hidden = false; });
-      tiles.on('tileload', () => { status.hidden = true; });
-    }
-    tiles.addTo(map);
-    return map;
-  }
 
   function createFootprints({ onSelect, photoURL }) {
     const container = $('#footprint-map'), status = $('#footprint-map-status');
@@ -80,10 +64,10 @@
       selected = groups.find(group => group.place.id === id);
       allButton.disabled = !groups.some(group => point(group.place));
       cityButton.disabled = !selected || !point(selected.place);
-      if (!window.L) { status.textContent = '地图未能加载，请使用地点列表。'; status.hidden = false; return; }
+      if (!window.L) { status.querySelector('[data-basemap-message]').textContent = '地图未能加载，请使用地点列表。'; status.hidden = false; return; }
       const fresh = !map;
       if (fresh) {
-        map = createMap(container, status);
+        map = window.JournalBasemap.create(container, status);
         markers = window.L.markerClusterGroup({ maxClusterRadius: 55, showCoverageOnHover: false, disableClusteringAtZoom: 18,
           iconCreateFunction(cluster) {
             const count = document.createElement('span');
@@ -135,6 +119,7 @@
   function createPicker(getPlaces) {
     const dialog = $('#journal-place-dialog'), form = $('#journal-place-form'), name = $('#journal-place-name');
     const locate = $('#journal-place-locate'), pin = $('#journal-place-pin'), mapElement = $('#journal-pick-map');
+    const mapFrame = $('#journal-pick-map-frame'), mapStatus = $('#journal-pick-map-status');
     const confirm = $('#journal-place-save'), remove = $('#journal-place-remove'), close = $('#journal-place-close');
     const error = $('#journal-place-error'), position = $('#journal-place-position'), recent = $('#journal-recent-places');
     const history = $('#journal-place-history'), suggestions = $('#journal-place-suggestions');
@@ -252,7 +237,7 @@
       paintPosition(); paintResults();
       history.hidden = true;
       position.textContent = '正在查询这里的地名…';
-      if (map && !mapElement.hidden) map.setView(coords, Math.max(map.getZoom(), 14));
+      if (map && !mapFrame.hidden) map.setView(coords, Math.max(map.getZoom(), 14));
       try {
         const [place, ...nearby] = await geocoder.reverse(coords, request.signal);
         if (!active(request)) return;
@@ -314,7 +299,7 @@
       cancelLookup();
       session = null;
       map?.remove(); map = marker = null;
-      mapElement.hidden = true;
+      mapFrame.hidden = true;
       pin.setAttribute('aria-expanded', 'false');
     });
     dialog.addEventListener('cancel', event => { if (session?.saving) event.preventDefault(); });
@@ -346,11 +331,11 @@
     });
     pin.addEventListener('click', () => {
       if (!window.L) { showError('地图暂不可用，可以搜索或填写地点名称。'); return; }
-      mapElement.hidden = !mapElement.hidden;
-      pin.setAttribute('aria-expanded', String(!mapElement.hidden));
-      if (mapElement.hidden) return;
+      mapFrame.hidden = !mapFrame.hidden;
+      pin.setAttribute('aria-expanded', String(!mapFrame.hidden));
+      if (mapFrame.hidden) return;
       if (!map) {
-        map = createMap(mapElement);
+        map = window.JournalBasemap.create(mapElement, mapStatus);
         map.on('click', event => {
           if (!session || session.saving) return;
           const coords = geo.coordinates(event.latlng.lat, event.latlng.wrap().lng);
@@ -365,7 +350,7 @@
           session.coords = coords; paintPosition(); paintResults();
           session.timer = setTimeout(() => { if (active(request)) resolvePoint(coords, request); }, 300);
         });
-        if (session.coords) map.setView(session.coords, 15);
+        map.setView(session.coords || initialView, session.coords ? 15 : 4);
       }
       map.invalidateSize();
       paintPosition();

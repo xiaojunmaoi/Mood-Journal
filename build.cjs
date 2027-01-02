@@ -10,7 +10,7 @@ for (const file of files) {
   fs.copyFileSync(path.join(__dirname, file), destination);
 }
 const iconOutput = path.join(output, 'assets/icons');
-for (const file of ['sync-api.js', 'sync-store.js', 'journal-sync.js', 'account-profile.js', 'place-geocoder.js', 'journal-places.js', 'places.css']) {
+for (const file of ['sync-api.js', 'sync-store.js', 'journal-sync.js', 'account-profile.js', 'place-geocoder.js', 'journal-basemap.js', 'journal-places.js', 'places.css']) {
   fs.copyFileSync(path.join(__dirname, file), path.join(output, file));
 }
 for (const [name, source] of Object.entries(mapAssets)) {

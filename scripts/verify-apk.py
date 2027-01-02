@@ -14,7 +14,11 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
                 "assets/public/assets/capacitor-core.js"]
     for name in ("drinks.js", "drinks.css", "drink-store.js", "photo-codec.js", "photo-tools.js", "photo-worker.js", "assets/drink-lime.webp", "assets/drink-orange.webp", "assets/drink-tea.webp", "assets/shop-osmanthus.webp"):
         required.append("assets/public/" + name)
-    for name in ("journal-places.js", "place-geocoder.js", "places.css", "assets/icons/map-pin.svg", "assets/leaflet/leaflet.js", "assets/leaflet/leaflet.css", "assets/leaflet/leaflet.markercluster.js"):
+    for name in ("journal-basemap.js", "journal-places.js", "place-geocoder.js", "places.css",
+                 "assets/icons/map-pin.svg", "assets/leaflet/leaflet.js", "assets/leaflet/leaflet.css",
+                 "assets/leaflet/leaflet.markercluster.js", "assets/maplibre/maplibre-gl.js",
+                 "assets/maplibre/maplibre-gl.css", "assets/maplibre/leaflet-maplibre-gl.js",
+                 "assets/maps/land-110m.geojson"):
         required.append("assets/public/" + name)
     if sync_preview:
         required.extend("assets/public/" + name for name in (
@@ -40,7 +44,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
             if file.is_file():
                 name = file.relative_to(source).as_posix()
                 actual, expected = apk.read('assets/public/' + name), file.read_bytes()
-                if file.suffix in {'.html', '.js', '.css', '.svg', '.json', '.txt', '.md'}:
+                if file.suffix in {'.html', '.js', '.css', '.svg', '.json', '.geojson', '.txt', '.md'}:
                     actual, expected = actual.replace(b'\r\n', b'\n'), expected.replace(b'\r\n', b'\n')
                 assert actual == expected, 'Bundled UI mismatch: ' + name
     info_path = Path(sys.argv[1]).with_name("package-info.txt")
@@ -52,9 +56,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     if info_path.exists():
         info = info_path.read_text(encoding="utf-8")
         package = "com.xiaojunmaoi.xinqing.sync.preview" if sync_preview else "com.xiaojunmaoi.xinqing.album.v132"
-        version = "1.4.6-sync-preview" if sync_preview else "1.3.2-preview"
+        version = "1.4.7-sync-preview" if sync_preview else "1.3.2-preview"
         assert f"name='{package}'" in info, "Unexpected package ID"
         assert f"versionName='{version}'" in info, "Unexpected version"
         if sync_preview:
-            assert "versionCode='14'" in info, "Unexpected sync version code"
+            assert "versionCode='15'" in info, "Unexpected sync version code"
     print("APK verified: local UI, packaged resources and native plugins.")

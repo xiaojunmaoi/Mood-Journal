@@ -90,17 +90,17 @@ jobs:
           chmod +x android/gradlew
           android/gradlew -p android assembleSyncPreview --no-daemon
           mkdir -p sync-apk-output
-          apk=sync-apk-output/xinqing-1.4.6-sync-preview.apk
+          apk=sync-apk-output/xinqing-1.4.7-sync-preview.apk
           cp android/app/build/outputs/apk/syncPreview/app-syncPreview.apk "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > sync-apk-output/signature.txt
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > sync-apk-output/package-info.txt
           python3 scripts/verify-apk.py "$apk" --sync-preview
           cd sync-apk-output
-          sha256sum xinqing-1.4.6-sync-preview.apk > SHA256SUMS.txt
+          sha256sum xinqing-1.4.7-sync-preview.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.1
         if: ${{ inputs.sync_preview && !inputs.local_signing }}
         with:
-          name: xinqing-1.4.6-sync-preview
+          name: xinqing-1.4.7-sync-preview
           path: sync-apk-output/
           retention-days: 30
           if-no-files-found: error
@@ -111,16 +111,16 @@ jobs:
           chmod +x android/gradlew
           android/gradlew -p android assembleSyncPreview -PunsignedSyncPreview=true --no-daemon
           mkdir -p unsigned-sync-apk
-          apk=unsigned-sync-apk/xinqing-1.4.6-sync-unsigned.apk
+          apk=unsigned-sync-apk/xinqing-1.4.7-sync-unsigned.apk
           cp android/app/build/outputs/apk/syncPreview/app-syncPreview-unsigned.apk "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > unsigned-sync-apk/package-info.txt
           python3 scripts/verify-apk.py "$apk" --sync-preview
           cd unsigned-sync-apk
-          sha256sum xinqing-1.4.6-sync-unsigned.apk > SHA256SUMS.txt
+          sha256sum xinqing-1.4.7-sync-unsigned.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.1
         if: ${{ inputs.sync_preview && inputs.local_signing }}
         with:
-          name: xinqing-1.4.6-sync-unsigned
+          name: xinqing-1.4.7-sync-unsigned
           path: unsigned-sync-apk/
           retention-days: 7
           if-no-files-found: error

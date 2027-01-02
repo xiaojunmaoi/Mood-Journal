@@ -64,8 +64,8 @@ repositories {
 androidComponents {
     onVariants(selector().withBuildType("syncPreview")) { variant ->
         variant.outputs.each { output ->
-            output.versionCode.set(14)
-            output.versionName.set("1.4.6-sync-preview")
+            output.versionCode.set(15)
+            output.versionName.set("1.4.7-sync-preview")
         }
     }
 }
