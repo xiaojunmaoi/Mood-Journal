@@ -14,6 +14,8 @@
     const name = value.name.trim();
     if (!name || name.length > 60) return null;
     const place = { id: value.id, name };
+    const address = typeof value.address === 'string' ? value.address.trim() : '';
+    if (address && address.length <= 160) place.address = address;
     if (Number.isFinite(value.lat) && Math.abs(value.lat) <= 90 && Number.isFinite(value.lng) && Math.abs(value.lng) <= 180) {
       place.lat = Number(value.lat.toFixed(5));
       place.lng = Number(value.lng.toFixed(5));

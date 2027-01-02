@@ -134,40 +134,141 @@
     const locate = $('#journal-place-locate'), pin = $('#journal-place-pin'), mapElement = $('#journal-pick-map');
     const confirm = $('#journal-place-save'), remove = $('#journal-place-remove'), close = $('#journal-place-close');
     const error = $('#journal-place-error'), position = $('#journal-place-position'), recent = $('#journal-recent-places');
+    const history = $('#journal-place-history'), suggestions = $('#journal-place-suggestions');
+    const results = $('#journal-place-results'), resultsTitle = $('#journal-place-results-title'), searchStatus = $('#journal-place-search-status');
+    const geo = window.PlaceGeocoder, geocoder = geo.create();
     let session, map, marker;
 
     const equivalentName = value => value.trim().normalize('NFKC').toLocaleLowerCase();
+    const genericName = value => equivalentName(value) === '当前位置';
+    const active = request => dialog.open && session?.request === request && !session.saving;
+    const showError = message => { error.textContent = message; error.hidden = false; };
+    const setSearchStatus = message => { searchStatus.textContent = message; searchStatus.hidden = !message; };
+
+    function cancelLookup() {
+      if (!session) return;
+      clearTimeout(session.timer);
+      session.request?.abort();
+      session.request = null;
+      locate.disabled = confirm.disabled = false;
+    }
+
+    function startLookup() {
+      cancelLookup();
+      return session.request = new AbortController();
+    }
+
     function paintPosition() {
-      const coords = session.coords;
-      position.textContent = coords ? `地图坐标 ${coords.map(value => value.toFixed(5)).join('，')}` : '只填写名称也可以保存地点。';
-      if (map && coords) {
-        if (marker) marker.setLatLng(coords);
-        else marker = window.L.circleMarker(coords, { radius: 8, color: '#215546', fillOpacity: 1, fillColor: '#fff' }).addTo(map);
+      const { coords, selected } = session;
+      position.textContent = selected?.address || (coords ? '已选地图位置，可修改名称后确认。' : '也可以直接填写自定义地点名称。');
+      if (!map) return;
+      if (!coords) { marker?.remove(); marker = null; }
+      else if (marker) marker.setLatLng(coords);
+      else marker = window.L.circleMarker(coords, { radius: 8, color: '#215546', fillOpacity: 1, fillColor: '#fff' }).addTo(map);
+    }
+
+    function option(place) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'place-option';
+      const marker = document.createElement('img');
+      marker.src = 'assets/icons/map-pin.svg'; marker.alt = '';
+      const content = document.createElement('span'), title = document.createElement('strong');
+      title.textContent = place.name;
+      content.append(title);
+      if (place.address) {
+        const address = document.createElement('small');
+        address.textContent = place.address;
+        content.append(address);
       }
+      button.append(marker, content);
+      button.addEventListener('click', () => {
+        cancelLookup();
+        session.selected = place;
+        session.coords = point(place);
+        session.keepPoint = false;
+        name.value = place.name;
+        error.hidden = true;
+        paintPosition();
+        paintResults();
+        history.hidden = true;
+        if (map && session.coords) map.setView(session.coords, 15);
+        confirm.focus();
+      });
+      return button;
+    }
+
+    function paintResults(places = [], title = '地址推荐') {
+      resultsTitle.textContent = title;
+      results.replaceChildren(...places.map(option));
+      suggestions.hidden = !places.length;
+      setSearchStatus('');
     }
 
     function paintRecent() {
       const query = equivalentName(name.value);
-      const matches = getPlaces().filter(place => !query || equivalentName(place.name).includes(query)).slice(0, 5);
-      recent.replaceChildren(...matches.map(place => {
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'button outline'; button.textContent = place.name;
-        if (session.coordsChanged) button.disabled = true;
-        button.addEventListener('click', () => apply(place));
-        return button;
-      }));
+      const matches = getPlaces().filter(place => !genericName(place.name) &&
+        (!query || equivalentName(`${place.name} ${place.address || ''}`).includes(query))).slice(0, 4);
+      recent.replaceChildren(...matches.map(option));
+      history.hidden = !matches.length;
     }
 
-    function setPoint(lat, lng) {
-      session.coords = [lat, lng];
-      session.coordsChanged = true;
+    function onInput(composing = false) {
+      if (!session || session.saving) return;
+      cancelLookup();
       error.hidden = true;
-      paintPosition();
-      paintRecent();
+      const query = name.value.trim();
+      if (session.selected && equivalentName(session.selected.name) !== equivalentName(query)) {
+        session.selected = null;
+        if (!session.keepPoint) session.coords = null;
+      }
+      paintPosition(); paintResults(); paintRecent();
+      if (composing || [...query].length < 2) return;
+      const request = startLookup();
+      setSearchStatus('正在找可选地点…');
+      session.timer = setTimeout(async () => {
+        if (!active(request)) return;
+        try {
+          const places = await geocoder.search(query, request.signal);
+          if (!active(request)) return;
+          const savedIds = new Set(getPlaces().filter(place => equivalentName(`${place.name} ${place.address || ''}`).includes(equivalentName(query))).map(place => place.id));
+          const matches = places.filter(place => !savedIds.has(place.id));
+          paintResults(matches);
+          if (!places.length && history.hidden) setSearchStatus('没有找到匹配地址，可以换个关键词或保存自定义名称。');
+        } catch {
+          if (active(request)) setSearchStatus('地址推荐暂不可用，可以继续填写名称。');
+        }
+      }, 650);
+    }
+
+    async function resolvePoint(coords, request) {
+      session.coords = coords;
+      session.selected = null;
+      session.keepPoint = true;
+      name.value = '';
+      paintPosition(); paintResults();
+      history.hidden = true;
+      position.textContent = '正在查询这里的地名…';
+      if (map && !mapElement.hidden) map.setView(coords, Math.max(map.getZoom(), 14));
+      try {
+        const [place, ...nearby] = await geocoder.reverse(coords, request.signal);
+        if (!active(request)) return;
+        if (!place) throw new Error('No named result');
+        const closeToPoint = Math.abs(place.lat - coords[0]) < .001 && Math.abs(place.lng - coords[1]) < .001;
+        session.selected = { ...place, id: closeToPoint ? place.id : null };
+        name.value = place.name;
+        paintPosition();
+        paintResults(nearby, '附近地点');
+      } catch {
+        if (active(request)) position.textContent = '已获得坐标，暂未查到地名。请填写名称后确认。';
+      } finally {
+        if (active(request)) cancelLookup();
+      }
     }
 
     async function apply(place) {
       if (!session || session.saving) return;
+      cancelLookup();
       const current = session;
       current.saving = true;
       for (const control of form.elements) control.disabled = true;
@@ -177,31 +278,37 @@
         await current.onSave(place);
         if (session === current) dialog.close();
       } catch (reason) {
-        if (session === current) { error.textContent = reason.message || '未能保存地点，请重试。'; error.hidden = false; }
+        if (session === current) showError(reason.message || '未能保存地点，请重试。');
       } finally {
         if (session === current) {
           current.saving = false;
           for (const control of form.elements) control.disabled = false;
           close.disabled = false;
-          paintRecent();
         }
       }
     }
 
     function open(place, onSave) {
       if (dialog.open) return;
-      session = { place, coords: place && point(place), coordsChanged: false, onSave, saving: false };
-      name.value = place?.name || '';
-      $('#journal-place-title').textContent = place ? '更换地点' : '添加地点';
+      session = { selected: place, coords: place && point(place), keepPoint: false, onSave, saving: false };
+      const missingName = place && genericName(place.name);
+      name.value = missingName ? '' : (place?.name || '');
+      $('#journal-place-title').textContent = place ? '修改地点' : '添加地点';
       locate.disabled = pin.disabled = confirm.disabled = remove.disabled = name.disabled = close.disabled = false;
       remove.hidden = !place;
       error.hidden = true;
-      paintRecent(); paintPosition();
+      paintRecent(); paintPosition(); paintResults();
       dialog.showModal();
+      if (session.coords && missingName) {
+        const request = startLookup();
+        confirm.disabled = true;
+        resolvePoint(session.coords, request);
+      }
     }
 
     dialog.addEventListener('close', () => {
       if (dialog.open) return;
+      cancelLookup();
       session = null;
       map?.remove(); map = marker = null;
       mapElement.hidden = true;
@@ -209,32 +316,52 @@
     });
     dialog.addEventListener('cancel', event => { if (session?.saving) event.preventDefault(); });
     close.addEventListener('click', () => dialog.close());
-    name.addEventListener('input', () => { error.hidden = true; paintRecent(); });
+    name.addEventListener('input', event => onInput(event.isComposing));
+    name.addEventListener('compositionend', () => onInput());
+    name.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown' || event.isComposing) return;
+      const next = (!suggestions.hidden && results.firstElementChild) || (!history.hidden && recent.firstElementChild);
+      if (next) { event.preventDefault(); next.focus(); }
+    });
     remove.addEventListener('click', () => apply(null));
     locate.addEventListener('click', async () => {
-      const current = session;
-      locate.disabled = true;
+      const request = startLookup();
+      locate.disabled = confirm.disabled = true;
       error.hidden = true;
+      paintResults();
+      history.hidden = true;
       position.textContent = '正在定位…';
       try {
         const location = await currentPosition();
-        if (current !== session || !dialog.open || current.saving) return;
-        const { latitude, longitude } = location.coords;
-        if (!name.value.trim()) name.value = '当前位置';
-        setPoint(latitude, longitude);
-        map?.setView(session.coords, 15);
+        if (!active(request)) return;
+        const coords = geo.coordinates(location.coords.latitude, location.coords.longitude);
+        if (!coords) throw new Error('Invalid position');
+        await resolvePoint(coords, request);
       } catch {
-        if (current === session && dialog.open && !current.saving) { paintPosition(); error.textContent = '未能取得当前位置。你可以手动输入名称，或在地图上选点。'; error.hidden = false; }
-      } finally { if (current === session && !current.saving) locate.disabled = false; }
+        if (active(request)) { paintPosition(); paintRecent(); showError('未能取得设备位置。你可以搜索地址，或在地图上选点。'); }
+      } finally { if (active(request)) cancelLookup(); }
     });
     pin.addEventListener('click', () => {
-      if (!window.L) { error.textContent = '地图暂不可用，可以输入地点名称。'; error.hidden = false; return; }
+      if (!window.L) { showError('地图暂不可用，可以搜索或填写地点名称。'); return; }
       mapElement.hidden = !mapElement.hidden;
       pin.setAttribute('aria-expanded', String(!mapElement.hidden));
       if (mapElement.hidden) return;
       if (!map) {
         map = createMap(mapElement);
-        map.on('click', event => { if (session && !session.saving) setPoint(event.latlng.lat, event.latlng.wrap().lng); });
+        map.on('click', event => {
+          if (!session || session.saving) return;
+          const coords = geo.coordinates(event.latlng.lat, event.latlng.wrap().lng);
+          if (!coords) return;
+          const request = startLookup();
+          error.hidden = true;
+          if (name.value.trim() && !session.selected && !genericName(name.value)) {
+            session.coords = coords; session.keepPoint = true; paintPosition(); paintResults();
+            return;
+          }
+          confirm.disabled = true;
+          session.coords = coords; paintPosition(); paintResults();
+          session.timer = setTimeout(() => { if (active(request)) resolvePoint(coords, request); }, 300);
+        });
         if (session.coords) map.setView(session.coords, 15);
       }
       map.invalidateSize();
@@ -243,15 +370,16 @@
     });
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (!session || session.saving) return;
+      if (!session || session.saving || confirm.disabled) return;
       const label = name.value.trim();
-      if (!label) { error.textContent = '请输入地点名称。'; error.hidden = false; return; }
-      const existing = !session.coordsChanged && getPlaces().find(place => equivalentName(place.name) === equivalentName(label));
-      if (existing) { apply(existing); return; }
-      const samePlace = session.place && !session.coordsChanged && equivalentName(session.place.name) === equivalentName(label);
-      const id = samePlace ? session.place.id : crypto.randomUUID();
+      if (!label || genericName(label)) { showError('请输入具体的地点名称。'); return; }
+      const selected = session.selected;
       const coords = session.coords;
-      const place = J.normalizePlace({ id, name: label, lat: coords?.[0], lng: coords?.[1] });
+      if (!selected && !coords) {
+        const matches = getPlaces().filter(place => equivalentName(place.name) === equivalentName(label));
+        if (matches.length === 1) { apply(matches[0]); return; }
+      }
+      const place = J.normalizePlace({ id: selected?.id || crypto.randomUUID(), name: label, address: selected?.address, lat: coords?.[0], lng: coords?.[1] });
       apply(place);
     });
     return { open, close: () => { if (dialog.open) dialog.close(); }, get saving() { return session?.saving; } };

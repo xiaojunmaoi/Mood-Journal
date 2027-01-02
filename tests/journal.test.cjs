@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const J = require('../journal.js');
+const Geo = require('../place-geocoder.js');
 
 test('图文记录允许不选心情，拒绝空白和超长内容', () => {
   assert.throws(() => J.createEntry({ mood: 0 }));
@@ -29,6 +30,32 @@ test('地点按标识分组并保留原记录，同名异地与旧记录互不�
   assert.deepEqual(east.place, { id: 'lake-east', name: '湖边' });
   assert.deepEqual(east.records, [c]);
   assert.equal(J.createEntry({ note: '文字', place: { id: 'a/b', name: '无效标识' } }).place, undefined);
+});
+
+test('地址推荐区分同名异地，重复结果合并，并保留具体地址和坐标', async () => {
+  const feature = (id, state, name, coords) => ({ properties: { osm_id: id, osm_type: 'R', name, state }, geometry: {type:'Point', coordinates: coords} });
+  const payload = { features: [
+    feature(1,'河北省','崇礼',[115.2692,40.9695]), feature(2,'四川省','崇礼',[103.9,30]),
+    feature(3,'河北省','崇礼',[115.2692,40.9695]), feature(4,'误差','无效坐标',[900,50])
+  ] };
+  const calls = [];
+  const geocoder = Geo.create(async (url, options) => {
+    calls.push([url, options]);
+    return { ok: true, json: async () => url.searchParams.get('q') === '河北省张家口市崇礼区' ? { features: [] } : payload };
+  });
+  const [hebei,sichuan] = await geocoder.search('崇礼');
+  assert.deepEqual(hebei, { id: 'osm-R-1', name: '崇礼', address: '河北省', lat: 40.9695, lng: 115.2692 });
+  assert.equal(sichuan.address,'四川省');
+  assert.equal((await geocoder.search('崇礼')).length,2);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0].searchParams.get('q'),'崇礼');
+  assert.equal(calls[0][1].headers['Accept-Language'],'zh-CN,zh;q=0.9');
+  await geocoder.reverse([40.9695,115.2692]);
+  assert.equal(calls[1][0].pathname,'/reverse');
+  assert.equal(calls[1][0].searchParams.get('lon'),'115.2692');
+  assert.equal((await geocoder.search('河北省张家口市崇礼区'))[0].name, '崇礼');
+  assert.equal(calls.at(-1)[0].searchParams.get('q'), '河北省 张家口市 崇礼区');
+  assert.deepEqual(J.createEntry({note:'地名',place:hebei}).place,hebei);
 });
 
 test('补记日期稳定且无心情的图文记录不影响均值或低落因素', () => {

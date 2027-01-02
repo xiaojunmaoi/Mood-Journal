@@ -29,6 +29,7 @@
   <script src="account-profile.js" defer></script>
   <script src="assets/leaflet/leaflet.js" defer></script>
   <script src="assets/leaflet/leaflet.markercluster.js" defer></script>
+  <script src="place-geocoder.js" defer></script>
   <script src="journal-places.js" defer></script>
   <script src="album.js" defer></script>
   <script src="drink-store.js" defer></script>
@@ -448,23 +449,32 @@
     </form>
   </dialog>
   <dialog id="confirm-dialog" class="small-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">删除这条记录？</h2><p>这条记录删除后无法恢复，其他记录不受影响。</p><div class="dialog-actions"><button id="cancel-delete" class="button outline">保留记录</button><button id="confirm-delete" class="button primary">确认删除</button></div></dialog>
-  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片先保存在本机。登录后，在账号内保存的日记、照片和地点会自动同步到你的其他设备。游客日记、草稿、关怀记录和酒单保存在本机。</p><p>只有点击「使用当前位置」时才会请求设备定位。打开地图时会向 OpenStreetMap 请求当前视野的底图，记录内容和照片保留在你的手帐中。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。你可以从「账号」清空云端日记或注销账号。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
+  <dialog id="privacy-dialog" class="small-dialog" aria-labelledby="privacy-title"><button class="icon-button dialog-close" id="close-privacy" aria-label="关闭隐私说明"><img src="assets/icons/x.svg" alt=""></button><h2 id="privacy-title">只属于你的手帐</h2><p>日记和照片先保存在本机。登录后，在账号内保存的日记、照片和地点会自动同步到你的其他设备。游客日记、草稿、关怀记录和酒单保存在本机。</p><p>只有点击「使用当前位置」时才会请求设备定位。打开地图时会向 OpenStreetMap 请求当前视野的底图。输入地点名称或查询坐标时，Photon 会收到地址关键词或所选坐标，用来返回地名。</p><p>清理浏览器数据或使用无痕模式，可能导致记录丢失。请通过「我的手帐 → 备份与恢复」导出图文日记。你可以从「账号」清空云端日记或注销账号。</p><p>示例手帐与个人记录分开；情绪小结采用统计，关怀建议采用简单规则，没有将你的日记发送给 AI。</p><button class="button primary" id="privacy-understood">知道了</button></dialog>
   <dialog id="album-mood-dialog" class="small-dialog" aria-labelledby="album-mood-title"><button type="button" class="icon-button dialog-close" data-close="album-mood-dialog" aria-label="关闭心情选择"><img src="assets/icons/x.svg" alt=""></button><h2 id="album-mood-title">此刻，感觉怎么样？</h2><div id="album-mood-options" class="album-mood-options"></div><button type="button" id="clear-album-mood" class="text-button">先不填写心情</button></dialog>
   <dialog id="journal-place-dialog" class="small-dialog place-dialog" aria-labelledby="journal-place-title">
     <button type="button" id="journal-place-close" class="icon-button dialog-close" aria-label="关闭地点选择"><img src="assets/icons/x.svg" alt=""></button>
     <h2 id="journal-place-title">添加地点</h2>
     <form id="journal-place-form">
       <label for="journal-place-name">地点名称</label>
-      <input id="journal-place-name" type="text" maxlength="60" autocomplete="off" placeholder="搜索已用地点，或输入新地点" required>
+      <input id="journal-place-name" type="search" maxlength="60" autocomplete="off" placeholder="搜索地址、地标或店名" aria-describedby="journal-place-position" required>
       <div class="place-dialog-actions">
         <button type="button" id="journal-place-locate" class="button outline"><img src="assets/icons/map-pin.svg" class="icon" alt="">使用当前位置</button>
         <button type="button" id="journal-place-pin" class="button outline" aria-expanded="false">地图选点</button>
       </div>
       <div id="journal-pick-map" class="journal-pick-map" aria-label="在地图上选择位置" hidden></div>
       <p id="journal-place-position" class="fine-print" role="status">只填写名称也可以保存地点。</p>
-      <div id="journal-recent-places" class="recent-places" aria-label="匹配的地点"></div>
+      <section id="journal-place-suggestions" class="place-suggestions" aria-labelledby="journal-place-results-title" hidden>
+        <h3 id="journal-place-results-title">地址推荐</h3>
+        <div id="journal-place-results" class="place-options"></div>
+      </section>
+      <p id="journal-place-search-status" class="fine-print" role="status" hidden></p>
+      <section id="journal-place-history" class="place-suggestions" aria-labelledby="journal-place-history-title" hidden>
+        <h3 id="journal-place-history-title">已用地点</h3>
+        <div id="journal-recent-places" class="place-options"></div>
+      </section>
       <p id="journal-place-error" class="form-error" role="alert" hidden></p>
       <div class="place-dialog-footer">
+        <small class="place-attribution">地址数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></small>
         <button type="button" id="journal-place-remove" class="text-button" hidden>移除地点</button>
         <button type="submit" id="journal-place-save" class="button primary">确认地点</button>
       </div>

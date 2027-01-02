@@ -46,6 +46,23 @@
   overflow-wrap: anywhere;
 }
 .journal-place-control:hover { text-decoration: underline; text-underline-offset: 3px; }
+.journal-place-actions { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; max-width: 100%; }
+.journal-place-edit {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sage);
+  font-size: .78rem;
+}
+.journal-place-edit:hover { background: var(--soft); color: var(--accent); }
+.journal-place-edit .icon { width: 13px; height: 13px; }
 .journal-place-mark {
   display: grid;
   place-items: center;
@@ -117,11 +134,20 @@
 .place-dialog form { display: grid; gap: 8px; }
 .place-dialog label { margin-top: 4px; color: var(--muted); font-weight: 650; font-size: .875rem; }
 .place-dialog input { width: 100%; min-height: 44px; padding: 7px 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; font: inherit; }
-.place-dialog-actions, .place-dialog-footer, .recent-places { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.place-dialog-actions, .place-dialog-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .place-dialog-actions .icon { width: 16px; height: 16px; }
 .place-dialog-footer { justify-content: flex-end; }
 .place-dialog .fine-print { margin: 0; }
-.recent-places button { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.place-suggestions h3 { margin: 3px 0 5px; color: var(--sage); font-size: .875rem; }
+.place-options { display: grid; gap: 4px; max-height: 230px; overflow-y: auto; padding: 2px 3px; }
+.place-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); text-align: left; overflow-wrap: anywhere; }
+.place-option:hover, .place-option:focus-visible { background: var(--soft); }
+.place-option img { width: 16px; height: 16px; flex-shrink: 0; }
+.place-option > span { display: grid; gap: 2px; min-width: 0; }
+.place-option strong { font-size: .9rem; }
+.place-option small, .place-attribution { color: var(--muted); font-size: .75rem; }
+.place-attribution { margin-inline-end: auto; }
+.place-attribution a { text-decoration: underline; }
 .journal-pick-map { height: 195px; border: 1px solid var(--line); border-radius: 9px; isolation: isolate; }
 @media (max-width: 900px) {
   .footprints { grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr); }
@@ -134,5 +160,5 @@
   .place-dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 20px 20px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 @media (pointer: coarse) {
-  .journal-place-control { min-height: 44px; }
+  .journal-place-control, .journal-place-edit, .place-option { min-height: 44px; }
 }

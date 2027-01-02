@@ -69,14 +69,24 @@
 
     function placeControl(entry, context) {
       const place = J.normalizePlace(entry.place);
-      const control = place ? el('a', 'journal-place-control') : button('', 'journal-place-control journal-place-add', () => {
-        picker.open(null, async value => { await api.setPlace(entry.id, value, context); api.toast('地点已添加。'); });
+      const legacyName = place?.name === '当前位置';
+      const editPlace = () => picker.open(place, async value => {
+        await api.setPlace(entry.id, value, context);
+        api.toast(value ? (place ? '地点已更新。' : '地点已添加。') : '地点已移除。');
       });
-      if (place) control.href = `#${footprintRoute(place.id)}`;
+      const canOpen = place && !legacyName;
+      const control = canOpen ? el('a', 'journal-place-control') : button('', 'journal-place-control journal-place-add', editPlace);
+      if (canOpen) control.href = `#${footprintRoute(place.id)}`;
       const mark = el('span', 'journal-place-mark');
-      mark.append(icon(place ? 'map-pin' : 'plus'));
-      control.append(mark, el('span', '', place?.name || '添加地点'));
-      return control;
+      mark.append(icon(canOpen ? 'map-pin' : 'plus'));
+      control.append(mark, el('span', '', legacyName ? '补充地名' : place?.name || '添加地点'));
+      if (!canOpen) return control;
+      const actions = el('span', 'journal-place-actions');
+      const edit = button('', 'journal-place-edit', editPlace);
+      edit.setAttribute('aria-label', `修改地点：${place.name}`);
+      edit.append(icon('pencil-simple'), el('span', '', '修改'));
+      actions.append(control, edit);
+      return actions;
     }
 
     function renderAlbum() {
